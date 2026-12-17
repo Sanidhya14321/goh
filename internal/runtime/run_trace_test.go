@@ -1,0 +1,62 @@
+package runtime
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/Sanidhya14321/goh/internal/core"
+)
+
+// Phase review P8-1: every record a run writes carries that run's id, model
+// calls carry their latency and tool results their duration, so a journal
+// can be grouped and timed per run without the live event stream.
+func TestRunRecordsCarryRunIDAndTimings(t *testing.T) {
+	a, root := testAgent(t)
+	os.WriteFile(filepath.Join(root, "a.txt"), []byte("x"), 0o600)
+	turn := 0
+	a.Provider = modelFunc(func(context.Context, []core.Message, []core.Tool, func(string)) (core.Reply, error) {
+		turn++
+		r := answer()
+		if turn == 1 {
+			r = answer(toolCall("1", "read_file", map[string]any{"path": "a.txt"}))
+		}
+		r.Usage = &core.Usage{Prompt: 10, Completion: 2, Total: 12}
+		return r, nil
+	})
+	for range 2 {
+		turn = 0
+		if status, err := a.Run(context.Background(), "read it"); status != "completed" {
+			t.Fatal(status, err)
+		}
+	}
+	runs := map[string]bool{}
+	inRun, sawUsage, sawTool := false, false, false
+	for _, r := range a.Store.Records() {
+		switch r.Type {
+		case "user":
+			inRun = true
+		case "run_finished":
+			inRun = false
+		}
+		if inRun || r.Type == "run_finished" {
+			if r.RunID == "" {
+				t.Fatalf("%s record has no run_id", r.Type)
+			}
+			runs[r.RunID] = true
+		}
+		var d map[string]any
+		json.Unmarshal(r.Data, &d)
+		if r.Type == "usage" {
+			_, sawUsage = d["latency_ms"]
+		}
+		if r.Type == "tool_result" {
+			_, sawTool = d["duration_ms"]
+		}
+	}
+	if len(runs) != 2 || !sawUsage || !sawTool {
+		t.Fatalf("runs %v, usage latency %v, tool duration %v", runs, sawUsage, sawTool)
+	}
+}

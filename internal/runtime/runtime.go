@@ -40,6 +40,7 @@ type External interface {
 	Execute(context.Context, string, json.RawMessage) tools.Result
 }
 type Agent struct {
+	toolBegan sync.Map // tool call id -> start time, for duration_ms
 	Web               *webfetch.Client
 	LSP               *lspclient.Manager
 	readyIntegrations map[string]bool
@@ -618,6 +619,7 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 	}
 	a.seq = 0
 	a.runID = ID()
+	a.Store.SetRunID(a.runID)
 	status = "failed"
 	a.invalid = map[string]int{}
 	a.lastCall, a.repeats = "", 0
@@ -1111,6 +1113,7 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 func (a *Agent) start(c core.Call) error {
 	a.phases.toolStarted(c.ID, c.Function.Name)
 	d := map[string]any{"id": c.ID, "name": c.Function.Name, "arguments": json.RawMessage(c.Function.Arguments)}
+	a.toolBegan.Store(c.ID, time.Now())
 	if e := a.Store.Append("tool_start", d); e != nil {
 		return e
 	}
@@ -1120,6 +1123,9 @@ func (a *Agent) start(c core.Call) error {
 func (a *Agent) finish(c core.Call, r tools.Result) error {
 	a.trackOutcome(c, r)
 	d := map[string]any{"id": c.ID, "result": r}
+	if began, ok := a.toolBegan.LoadAndDelete(c.ID); ok {
+		d["duration_ms"] = time.Since(began.(time.Time)).Milliseconds()
+	}
 	if e := a.Store.Append("tool_result", d); e != nil {
 		return e
 	}
@@ -1674,6 +1680,7 @@ func (a *Agent) endRun(ctx context.Context, status string, err error, started ti
 	}
 	journalStart := time.Now()
 	journalErr := a.Store.Append("run_finished", d)
+	a.Store.SetRunID("")
 	a.phases.finishStep("journal", time.Since(journalStart).Milliseconds())
 	if e := journalErr; e != nil {
 		status = "failed"
