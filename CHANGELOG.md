@@ -15,6 +15,7 @@ Each entry lists user-visible changes; evidence for each is in
 - `repo_map` caches hold one full scan (256 files). A repeat map of a project with more than 32 source files no longer re-parses almost every file.
 - Sandboxed commands can no longer read `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.azure`, `~/.kube`, `~/.docker`, `~/.config/gcloud` or `~/.config/gh`, so a prompt injection cannot read a key and send it out in one unprompted Auto command. Under Auto, commands that need them (`git push` over SSH, `aws`, `gh`) now fail with a permission error; under Ask and Auto-edit they are asked about and, once approved, can still read them.
 - **Changed default:** under Auto, commands that run without asking have no network unless `"sandbox": {"network": true}` is set. Commands that clearly need it (`npm install`, `pip install`, `go mod download`, `git push`, `curl` …) ask instead of running offline. Together with the credential folders, this closes the read-and-send-out path.
+- `bench/tools/compare.py` prints each column's solve rate with a 95% task-resampling bootstrap interval, pass^k, and, against the first column, the paired per-task difference with its interval, an exact sign test and the input-token difference.
 
 **Checks that count** (from the benchmark: 14 of 66 runs got a needless reminder)
 - A passing check chained after commands that changed files (`gofmt -w a.go && go test ./...`) now verifies
