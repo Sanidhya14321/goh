@@ -241,27 +241,39 @@ func applyPatchHunks(before []byte, hunks []patchHunk) ([]byte, error) {
 				return nil, errors.New("insertion-only patch needs exact context or *** End of File")
 			}
 		} else {
-			for i := searchFrom; i+len(old) <= len(lines); i++ {
-				if h.eof && i+len(old) != len(lines) {
-					continue
-				}
-				matches := true
-				for j, text := range old {
-					work++
-					if work > 20000000 {
-						return nil, errors.New("patch exact-context matching budget exhausted; supply more specific context")
+			find := func(same func(a, b string) bool) (int, error) {
+				at := -1
+				for i := searchFrom; i+len(old) <= len(lines); i++ {
+					if h.eof && i+len(old) != len(lines) {
+						continue
 					}
-					if lines[i+j].text != text {
-						matches = false
-						break
+					matches := true
+					for j, text := range old {
+						work++
+						if work > 20000000 {
+							return -1, errors.New("patch exact-context matching budget exhausted; supply more specific context")
+						}
+						if !same(lines[i+j].text, text) {
+							matches = false
+							break
+						}
+					}
+					if matches {
+						if at >= 0 {
+							return -1, errors.New("patch context is ambiguous; supply more exact context")
+						}
+						at = i
 					}
 				}
-				if matches {
-					if position >= 0 {
-						return nil, errors.New("patch context is ambiguous; supply more exact context")
-					}
-					position = i
-				}
+				return at, nil
+			}
+			// Exact context only (COMPATIBILITY_MATRIX: unique exact context).
+			var err error
+			if position, err = find(func(a, b string) bool { return a == b }); err != nil {
+				return nil, err
+			}
+			if position < 0 {
+				return nil, patchMiss(lines[searchFrom:], old, searchFrom)
 			}
 		}
 		if position < cursor {
@@ -681,4 +693,32 @@ func (e *Engine) executePatch(ctx context.Context, raw json.RawMessage) Result {
 		}
 	}
 	return success
+}
+
+// patchMiss explains a hunk whose context matched nowhere: where its first
+// context line occurs and the first line that then differs, so the model can
+// fix the context instead of guessing.
+func patchMiss(lines []textLine, old []string, offset int) error {
+	first := strings.TrimSpace(old[0])
+	for i, l := range lines {
+		if strings.TrimSpace(l.text) != first {
+			continue
+		}
+		for j := 1; j < len(old); j++ {
+			if i+j >= len(lines) {
+				return fmt.Errorf("patch context not found: it starts like line %d but the file ends before context line %d", offset+i+1, j+1)
+			}
+			if strings.TrimSpace(lines[i+j].text) != strings.TrimSpace(old[j]) {
+				return fmt.Errorf("patch context not found: it starts like line %d, but line %d is %q where the patch expects %q; read the file again and copy the context exactly", offset+i+1, offset+i+j+1, truncateHint(lines[i+j].text), truncateHint(old[j]))
+			}
+		}
+	}
+	return fmt.Errorf("patch context not found: no line matches the first context line %q; read the file again and copy the context exactly", truncateHint(old[0]))
+}
+
+func truncateHint(s string) string {
+	if len(s) > 120 {
+		return strings.ToValidUTF8(s[:120], "") + "…"
+	}
+	return s
 }

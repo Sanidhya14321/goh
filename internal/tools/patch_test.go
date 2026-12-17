@@ -415,3 +415,21 @@ func TestPatchArgumentAlias(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Phase review P3-2 (hint part): a hunk whose context matches nowhere says
+// where it diverged, so the model can fix it instead of guessing.
+func TestApplyPatchMissExplainsWhere(t *testing.T) {
+	e, root := engine(t)
+	src := "func a() {\n\treturn 1\n}\n"
+	os.WriteFile(filepath.Join(root, "source"), []byte(src), 0644)
+	text := patchText("*** Update File: source", "@@", " func a() {", "-\treturn 2", "+\treturn 3", " }")
+	r := e.Execute(context.Background(), "apply_patch", patchInput(t, text, map[string]string{"source": hash([]byte(src))}))
+	if !r.Error || !strings.Contains(r.Content, "line 2") || !strings.Contains(r.Content, "return 1") {
+		t.Fatal(r.Content)
+	}
+	text = patchText("*** Update File: source", "@@", "-nothing like it", "+x")
+	r = e.Execute(context.Background(), "apply_patch", patchInput(t, text, map[string]string{"source": hash([]byte(src))}))
+	if !r.Error || !strings.Contains(r.Content, "no line matches") {
+		t.Fatal(r.Content)
+	}
+}
