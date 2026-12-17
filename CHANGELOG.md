@@ -19,6 +19,7 @@ Each entry lists user-visible changes; evidence for each is in
 - Every journal record a run writes carries that run's `run_id`. `usage` records add `latency_ms` and `tool_result` records add `duration_ms`, so a saved session can be grouped and timed per run.
 - With `prices` set, every `usage` record carries `cost_usd` and `run_finished` carries the run's total, also when no `max_run_cost` is set.
 - Command output (`shell`, background jobs, `read_artifact`) is redacted before the journal and the model see it: credential-shaped text and the exact values of secret environment variables (names with KEY, TOKEN, SECRET, PASSWORD or CREDENTIAL; 16+ characters). File reads stay exact, so an edit cannot write a mask back into a file.
+- A session approval of an MCP tool covers the definition that was reviewed. If the server later changes the tool's description or schema, goh asks again. Grants from `--allow` are unchanged.
 
 **Checks that count** (from the benchmark: 14 of 66 runs got a needless reminder)
 - A passing check chained after commands that changed files (`gofmt -w a.go && go test ./...`) now verifies
