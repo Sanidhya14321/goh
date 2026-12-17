@@ -208,6 +208,9 @@ func (a *Agent) accessDecision(p core.Permission) (allow bool, confine string, l
 			if tempOverlap(root, folder) {
 				return false, "", ""
 			}
+			if !a.autoNetwork() && needsNetwork(args.Command) {
+				return false, "", "" // it would fail offline: ask, then run it as approved
+			}
 			return true, folder, level
 		}
 		return false, "", ""
@@ -234,9 +237,10 @@ func (a *Agent) accessDecision(p core.Permission) (allow bool, confine string, l
 // keys and sessions unreadable, network as configured (on by default).
 func (a *Agent) confinedSandbox(folder string) (p *sandbox.Policy) {
 	c := a.Config
-	sb := core.SandboxConfig{Enabled: true, Network: true}
+	// No network unless the user turned it on: with it, an injected
+	// instruction could send out what it read in one unprompted command.
+	sb := core.SandboxConfig{Enabled: true, Network: a.autoNetwork()}
 	if c.Sandbox != nil {
-		sb.Network = c.Sandbox.Network || !c.Sandbox.Enabled
 		sb.Writable = c.Sandbox.Writable
 	}
 	c.Sandbox = &sb
@@ -294,4 +298,48 @@ func (a *Agent) nestedRestrictions(folder string) []string {
 		}
 	}
 	return out
+}
+
+// autoNetwork reports whether commands auto runs unasked may use the network
+// ("sandbox": {"network": true}).
+func (a *Agent) autoNetwork() bool {
+	return a.Config.Sandbox != nil && a.Config.Sandbox.Network
+}
+
+// networkCommands are programs, or program-and-subcommand pairs, that need
+// the network. A miss only means the command fails offline.
+var networkCommands = map[string]bool{
+	"curl": true, "wget": true, "ssh": true, "scp": true, "rsync": true, "brew": true, "apt": true, "apt-get": true,
+	"git clone": true, "git fetch": true, "git pull": true, "git push": true, "git ls-remote": true, "git submodule": true,
+	"npm install": true, "npm i": true, "npm ci": true, "npm add": true, "npm update": true, "npm publish": true, "npx": true,
+	"pnpm install": true, "pnpm i": true, "pnpm add": true, "yarn install": true, "yarn add": true, "yarn": true,
+	"bun install": true, "bun add": true, "bun i": true, "bunx": true,
+	"pip install": true, "pip3 install": true, "uv sync": true, "uv add": true, "uv pip": true, "poetry install": true,
+	"go get": true, "go install": true, "go mod": true, "cargo install": true, "cargo fetch": true, "cargo update": true,
+	"docker pull": true, "docker push": true, "gem install": true, "bundle install": true,
+}
+
+// needsNetwork reports whether any simple command in cmd starts with a known
+// network program (after any "cd x &&" prefixes and VAR=value assignments).
+func needsNetwork(cmd string) bool {
+	for _, part := range strings.FieldsFunc(cmd, func(r rune) bool { return r == ';' || r == '&' || r == '|' || r == '\n' }) {
+		fields := strings.Fields(part)
+		for len(fields) > 0 && strings.Contains(fields[0], "=") {
+			fields = fields[1:]
+		}
+		if len(fields) == 0 {
+			continue
+		}
+		prog := filepath.Base(fields[0])
+		if prog == "python" || prog == "python3" {
+			if len(fields) > 2 && fields[1] == "-m" {
+				fields = fields[2:]
+				prog = fields[0]
+			}
+		}
+		if networkCommands[prog] || len(fields) > 1 && networkCommands[prog+" "+fields[1]] {
+			return true
+		}
+	}
+	return false
 }
