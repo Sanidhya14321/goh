@@ -21,6 +21,7 @@ Each entry lists user-visible changes; evidence for each is in
 - Command output (`shell`, background jobs, `read_artifact`) is redacted before the journal and the model see it: credential-shaped text and the exact values of secret environment variables (names with KEY, TOKEN, SECRET, PASSWORD or CREDENTIAL; 16+ characters). File reads stay exact, so an edit cannot write a mask back into a file.
 - A session approval of an MCP tool covers the definition that was reviewed. If the server later changes the tool's description or schema, goh asks again. Grants from `--allow` are unchanged.
 - goh-bench results record the run's `reasoning_effort` and per-tool `tool_stats` (calls and errors). `compare.py` reports the edit-tool error rate. `docs/BENCHMARKS.md` explains the scorecard statistics and a small-window arm that makes compaction run.
+- `apply_patch` failures say where the context diverged: the line where the hunk's first context line occurs, plus the file's text and the patch's text at the first line that differs. If nothing matches, the error names that first line. Matching stays exact, as the compatibility matrix requires.
 
 **Checks that count** (from the benchmark: 14 of 66 runs got a needless reminder)
 - A passing check chained after commands that changed files (`gofmt -w a.go && go test ./...`) now verifies

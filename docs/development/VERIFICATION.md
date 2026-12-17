@@ -424,6 +424,7 @@ Local, macOS ARM64, Go 1.27.4: `gofmt`, `go vet`, `go test -race ./...`, Linux a
 - S4 `TestCommandOutputIsRedactedBeforeJournal`: an echoed `sk-ant-…` key and a `DEPLOY_TOKEN` value reach neither the `tool_result` record nor the model.
 - S5 `TestMCPSessionGrantIsPinnedToTheDefinition`: one ask covers repeat calls, a changed description asks again; `TestAgentMCPJournalsAndRecovery` (`--allow`-style plain grants) still passes.
 - P3-1, P9-4 `TestReadEventsCountsToolErrorsAndEffort`: two `edit_file` calls, one an error, and one `shell` call are counted; `reasoning_effort` comes from `run_started`. `compare_test.py` `test_edit_errors`: 1/4 (25%), shell errors excluded.
+- P3-2 (hint part) `TestApplyPatchMissExplainsWhere`: a wrong `return 2` reports line 2 and the file's `return 1`; unrelated context reports "no line matches". Whitespace-tolerant matching is not done: it would change the `unique exact context` contract.
 
 ## RC180 goh upgrade and first release
 
