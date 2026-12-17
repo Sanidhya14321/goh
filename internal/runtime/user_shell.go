@@ -25,6 +25,7 @@ func (a *Agent) RunShell(ctx context.Context, command string) (status string, er
 	}
 	a.seq = 0
 	a.runID = ID()
+	a.Store.SetRunID(a.runID)
 	a.operation, a.titleSource = "user_shell", ""
 	a.resetOutcome(true)
 	a.settleFingerprint() // the command runs at once

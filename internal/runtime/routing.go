@@ -46,6 +46,7 @@ func (a *Agent) completeWithFailover(ctx context.Context, purpose string, primar
 	// streamed is the text this attempt has shown, so the final reply can be
 	// reconciled with it below.
 	var streamed strings.Builder
+	began := time.Now()
 	attempt := a.phases.requestStarted(purpose)
 	shown := delta
 	if delta != nil {
@@ -135,7 +136,7 @@ func (a *Agent) completeWithFailover(ctx context.Context, purpose string, primar
 		// call, which run_finished says (usage_missing_calls).
 		a.usageMissing++
 	}
-	if e := a.recordUsage(purpose, reply.Model, reply.Usage, false); e != nil {
+	if e := a.recordUsage(purpose, reply.Model, reply.Usage, false, time.Since(began)); e != nil {
 		return core.Reply{}, e
 	}
 	return reply, nil
@@ -145,7 +146,7 @@ func (a *Agent) completeWithFailover(ctx context.Context, purpose string, primar
 // summaries, titles, children), charged to the model that served it and
 // never replayed. discarded marks an attempt whose reply was not accepted
 // (an interrupted stream, a refused tool call): billed work, not history.
-func (a *Agent) recordUsage(purpose, model string, u *core.Usage, discarded bool) error {
+func (a *Agent) recordUsage(purpose, model string, u *core.Usage, discarded bool, latency time.Duration) error {
 	if u == nil {
 		return nil
 	}
@@ -160,6 +161,9 @@ func (a *Agent) recordUsage(purpose, model string, u *core.Usage, discarded bool
 	d := map[string]any{"model": model, "purpose": purpose, "prompt_tokens": u.Prompt, "completion_tokens": u.Completion, "total_tokens": u.Total, "cache_read_tokens": u.CacheRead, "cache_write_tokens": u.CacheWrite}
 	if discarded {
 		d["discarded"] = true
+	}
+	if latency > 0 {
+		d["latency_ms"] = latency.Milliseconds()
 	}
 	return a.Store.Append("usage", d)
 }
@@ -181,7 +185,7 @@ func (a *Agent) chargeFailed(purpose, model string, r core.Reply, err error) err
 		}
 		return nil
 	}
-	return a.recordUsage(purpose, model, r.Usage, true)
+	return a.recordUsage(purpose, model, r.Usage, true, 0)
 }
 
 // errRunTokens marks a run stopped at its max_run_tokens limit.

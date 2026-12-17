@@ -419,6 +419,7 @@ Local, macOS ARM64, Go 1.27.4: `gofmt`, `go vet`, `go test -race ./...`, Linux a
 - S1 `TestSandboxHidesHomeCredentialFolders` (real sandbox, macOS): an Auto-confined `cat ~/.ssh/… ~/.aws/credentials ok.txt` prints only the project file.
 - S2 `TestAutoCommandsRunOffline`: the Auto-confined sandbox has no network by default; five networked commands ask, `go test`, `npm test`, `git status` and `make build` do not; `sandbox.network: true` restores both. Full `go test ./...` passes.
 - P9-1 `python3 bench/tools/compare_test.py`: sign test (6–0 → p=0.03125, 8–2 → 0.109), degenerate and wide bootstrap intervals, pass^k and the paired report on a fixture.
+- P8-1 `TestRunRecordsCarryRunIDAndTimings`: two runs give two distinct ids on every record from the prompt to `run_finished`; `usage` has `latency_ms`, `tool_result` has `duration_ms`.
 
 ## RC180 goh upgrade and first release
 

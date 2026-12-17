@@ -26,6 +26,7 @@ func (a *Agent) CompactWith(ctx context.Context, focus string) (string, error) {
 func (a *Agent) Compact(ctx context.Context) (status string, err error) {
 	a.seq = 0
 	a.runID = ID()
+	a.Store.SetRunID(a.runID)
 	a.operation, a.titleSource = "compact", ""
 	a.resetOutcome(false)
 	a.resetRunCounters()
