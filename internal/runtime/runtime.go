@@ -40,7 +40,7 @@ type External interface {
 	Execute(context.Context, string, json.RawMessage) tools.Result
 }
 type Agent struct {
-	toolBegan sync.Map // tool call id -> start time, for duration_ms
+	toolBegan         sync.Map // tool call id -> start time, for duration_ms
 	Web               *webfetch.Client
 	LSP               *lspclient.Manager
 	readyIntegrations map[string]bool
@@ -362,7 +362,10 @@ func (a *Agent) Permission(ctx context.Context, p core.Permission) (core.Decisio
 			return a.afterPermission(d, p)
 		}
 	}
-	granted := a.Grants[p.Tool] || (scope != "" && a.scopedGrants[scopedKey])
+	grantKey := a.grantKey(p.Tool)
+	// A plain-name grant is the operator's (--allow); session approvals of an
+	// MCP tool are stored under its pinned key.
+	granted := a.Grants[p.Tool] || a.Grants[grantKey] || (scope != "" && a.scopedGrants[scopedKey])
 	d := core.Decision{Allow: granted && rule != "ask"}
 	var e error
 	if !d.Allow {
@@ -385,7 +388,7 @@ func (a *Agent) Permission(ctx context.Context, p core.Permission) (core.Decisio
 			}
 			a.scopedGrants[scopedKey] = true
 		} else {
-			a.Grants[p.Tool] = true
+			a.Grants[grantKey] = true
 		}
 	}
 	data := map[string]any{"tool": p.Tool, "allowed": d.Allow, "session": d.Session}
@@ -1110,6 +1113,17 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 	}
 	return "budget_exhausted", errors.New("model turn limit reached")
 }
+
+// grantKey is the session-grant key for a tool. An MCP tool's key includes a
+// fingerprint of its definition, so a server that changes a tool after it
+// was approved (a "rug pull") is asked about again.
+func (a *Agent) grantKey(tool string) string {
+	if fp, ok := a.External.(interface{ Fingerprint(string) string }); ok && a.External.Has(tool) {
+		return tool + "\x00def:" + fp.Fingerprint(tool)
+	}
+	return tool
+}
+
 func (a *Agent) start(c core.Call) error {
 	a.phases.toolStarted(c.ID, c.Function.Name)
 	d := map[string]any{"id": c.ID, "name": c.Function.Name, "arguments": json.RawMessage(c.Function.Arguments)}
