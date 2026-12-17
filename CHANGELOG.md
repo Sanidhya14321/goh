@@ -17,6 +17,7 @@ Each entry lists user-visible changes; evidence for each is in
 - **Changed default:** under Auto, commands that run without asking have no network unless `"sandbox": {"network": true}` is set. Commands that clearly need it (`npm install`, `pip install`, `go mod download`, `git push`, `curl` …) ask instead of running offline. Together with the credential folders, this closes the read-and-send-out path.
 - `bench/tools/compare.py` prints each column's solve rate with a 95% task-resampling bootstrap interval, pass^k, and, against the first column, the paired per-task difference with its interval, an exact sign test and the input-token difference.
 - Every journal record a run writes carries that run's `run_id`. `usage` records add `latency_ms` and `tool_result` records add `duration_ms`, so a saved session can be grouped and timed per run.
+- With `prices` set, every `usage` record carries `cost_usd` and `run_finished` carries the run's total, also when no `max_run_cost` is set.
 
 **Checks that count** (from the benchmark: 14 of 66 runs got a needless reminder)
 - A passing check chained after commands that changed files (`gofmt -w a.go && go test ./...`) now verifies
