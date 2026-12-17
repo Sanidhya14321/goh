@@ -421,6 +421,7 @@ Local, macOS ARM64, Go 1.27.4: `gofmt`, `go vet`, `go test -race ./...`, Linux a
 - P9-1 `python3 bench/tools/compare_test.py`: sign test (6–0 → p=0.03125, 8–2 → 0.109), degenerate and wide bootstrap intervals, pass^k and the paired report on a fixture.
 - P8-1 `TestRunRecordsCarryRunIDAndTimings`: two runs give two distinct ids on every record from the prompt to `run_finished`; `usage` has `latency_ms`, `tool_result` has `duration_ms`.
 - P8-4 `TestRunCostWithoutACap`: 1M input and 100k output tokens at $1 and $10 per million give `cost_usd` 2 on the usage record and on `run_finished`. Reasoning tokens are not split out yet (backlog: needs all three parsers).
+- S4 `TestCommandOutputIsRedactedBeforeJournal`: an echoed `sk-ant-…` key and a `DEPLOY_TOKEN` value reach neither the `tool_result` record nor the model.
 
 ## RC180 goh upgrade and first release
 
