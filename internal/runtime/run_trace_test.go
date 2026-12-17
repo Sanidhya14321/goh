@@ -60,3 +60,30 @@ func TestRunRecordsCarryRunIDAndTimings(t *testing.T) {
 		t.Fatalf("runs %v, usage latency %v, tool duration %v", runs, sawUsage, sawTool)
 	}
 }
+
+// Phase review P8-4: with prices set, a run reports its cost even without a
+// cost cap, per model call and in run_finished.
+func TestRunCostWithoutACap(t *testing.T) {
+	a, _ := testAgent(t)
+	a.Config.Prices = map[string]core.ModelPrice{a.Config.Model: {Input: 1, Output: 10}}
+	a.Provider = modelFunc(func(context.Context, []core.Message, []core.Tool, func(string)) (core.Reply, error) {
+		r := answer()
+		r.Usage = &core.Usage{Prompt: 1_000_000, Completion: 100_000, Total: 1_100_000}
+		return r, nil
+	})
+	a.Run(context.Background(), "hi")
+	var usageCost, runCost float64
+	for _, r := range a.Store.Records() {
+		var d map[string]any
+		json.Unmarshal(r.Data, &d)
+		if r.Type == "usage" {
+			usageCost, _ = d["cost_usd"].(float64)
+		}
+		if r.Type == "run_finished" {
+			runCost, _ = d["cost_usd"].(float64)
+		}
+	}
+	if usageCost != 2 || runCost != 2 { // $1 input + $1 output
+		t.Fatalf("usage %v run %v", usageCost, runCost)
+	}
+}

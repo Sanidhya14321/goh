@@ -1670,6 +1670,9 @@ func (a *Agent) endRun(ctx context.Context, status string, err error, started ti
 	if a.usageMissing > 0 {
 		d["usage_missing_calls"] = a.usageMissing
 	}
+	if a.runCost > 0 {
+		d["cost_usd"] = a.runCost
+	}
 	if status == "completed" || a.verifyFailed {
 		d["outcome"] = a.outcome()
 		d["verification_detail"] = a.outcomeDetail()

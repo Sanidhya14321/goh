@@ -151,14 +151,15 @@ func (a *Agent) recordUsage(purpose, model string, u *core.Usage, discarded bool
 		return nil
 	}
 	a.runTokens += max(u.Total, u.Prompt+u.Completion)
-	if a.Config.MaxRunCost > 0 {
-		if price, ok := a.Config.PriceFor(model); ok {
-			a.runCost += price.Cost(u.Prompt, u.Completion, u.CacheRead, u.CacheWrite)
-		} else if a.unpriced == "" {
-			a.unpriced = model
-		}
-	}
 	d := map[string]any{"model": model, "purpose": purpose, "prompt_tokens": u.Prompt, "completion_tokens": u.Completion, "total_tokens": u.Total, "cache_read_tokens": u.CacheRead, "cache_write_tokens": u.CacheWrite}
+	// Cost is tracked whenever the model is priced, not only under a cap.
+	if price, ok := a.Config.PriceFor(model); ok {
+		cost := price.Cost(u.Prompt, u.Completion, u.CacheRead, u.CacheWrite)
+		a.runCost += cost
+		d["cost_usd"] = cost
+	} else if a.Config.MaxRunCost > 0 && a.unpriced == "" {
+		a.unpriced = model
+	}
 	if discarded {
 		d["discarded"] = true
 	}
