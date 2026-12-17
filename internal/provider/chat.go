@@ -73,8 +73,27 @@ type Client struct {
 	HTTP   *http.Client
 }
 
+// streamIdle ends a request that has sent nothing for this long. There is no
+// total timeout, so a long but live reply is never cut off. Five minutes
+// leaves room for silent reasoning and local model loads before first byte.
+var streamIdle = 5 * time.Minute
+
+// idleBody re-arms the idle timer on every read that returns data.
+type idleBody struct {
+	io.Reader
+	t *time.Timer
+}
+
+func (b idleBody) Read(p []byte) (int, error) {
+	n, err := b.Reader.Read(p)
+	if n > 0 {
+		b.t.Reset(streamIdle)
+	}
+	return n, err
+}
+
 func New(c core.Config) *Client {
-	return &Client{Config: c, HTTP: &http.Client{Timeout: 10 * time.Minute}}
+	return &Client{Config: c, HTTP: &http.Client{}}
 }
 func (c *Client) Complete(ctx context.Context, messages []core.Message, tools []core.Tool, delta func(string)) (core.Reply, error) {
 	if err := c.Config.ValidateProtocol(); err != nil {
@@ -158,8 +177,19 @@ func (c *Client) Complete(ctx context.Context, messages []core.Message, tools []
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 	renewed, droppedCacheKey := false, false
+	var cancels []context.CancelFunc
+	defer func() {
+		for _, cancel := range cancels {
+			cancel()
+		}
+	}()
 	for attempt := 0; attempt < 3; attempt++ {
-		req, e := http.NewRequestWithContext(ctx, "POST", endpoint, bytes.NewReader(b))
+		// Each attempt gets its own idle watchdog; a stall surfaces as a
+		// dropped stream (ErrInterrupted), which retry and failover handle.
+		actx, cancel := context.WithCancel(ctx)
+		cancels = append(cancels, cancel)
+		idle := time.AfterFunc(streamIdle, cancel)
+		req, e := http.NewRequestWithContext(actx, "POST", endpoint, bytes.NewReader(b))
 		if e != nil {
 			return core.Reply{}, errors.New("invalid provider request configuration")
 		}
@@ -198,7 +228,8 @@ func (c *Client) Complete(ctx context.Context, messages []core.Message, tools []
 				if !anthropic && !responses && mediaType == "application/json" {
 					read = parseJSONCompletion
 				}
-				reply, e := read(resp.Body, delta)
+				reply, e := read(idleBody{resp.Body, idle}, delta)
+				idle.Stop()
 				resp.Body.Close()
 				if e == nil && (responses && len(reply.Message.ResponsesReasoning) != 0 || anthropic && len(reply.Message.AnthropicThinking) != 0) {
 					reply.Message.ResponsesRoute = responsesRoute(c.Config)
