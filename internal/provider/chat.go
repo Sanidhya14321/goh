@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"mime"
 	"net/http"
 	"net/url"
@@ -286,8 +287,8 @@ func (c *Client) Complete(ctx context.Context, messages []core.Message, tools []
 			}
 			delay = retryDelay(resp.StatusCode, resp.Header.Get("Retry-After"), attempt, delay)
 			if resp.StatusCode == 429 && retry {
-				if seconds, e := strconv.ParseFloat(strings.TrimSpace(resp.Header.Get("Retry-After")), 64); e == nil && seconds > 0 && seconds < 1e9 {
-					wait = max(wait, time.Duration(seconds*float64(time.Second)))
+				if d, ok := parseRetryAfter(resp.Header.Get("Retry-After")); ok {
+					wait = max(wait, d)
 				}
 				if wait > maxRateLimitWait {
 					// A quota that resets in minutes or hours: retrying
@@ -551,8 +552,30 @@ func retryDelay(status int, retryAfter string, attempt int, fallback time.Durati
 		limit = 30 * time.Second
 		fallback = time.Duration(attempt+1) * 2 * time.Second
 	}
-	if seconds, err := strconv.ParseFloat(strings.TrimSpace(retryAfter), 64); err == nil && seconds >= 0 && seconds < 1e6 {
-		fallback = time.Duration(seconds * float64(time.Second))
+	if d, ok := parseRetryAfter(retryAfter); ok {
+		return min(d, limit)
 	}
-	return min(fallback, limit)
+	return min(jitter(fallback), limit)
+}
+
+// parseRetryAfter reads both Retry-After forms (RFC 9110 §10.2.3): delay
+// seconds or an HTTP-date; a date in the past means retry now.
+func parseRetryAfter(v string) (time.Duration, bool) {
+	v = strings.TrimSpace(v)
+	if seconds, err := strconv.ParseFloat(v, 64); err == nil && seconds >= 0 && seconds < 1e6 {
+		return time.Duration(seconds * float64(time.Second)), true
+	}
+	if t, err := http.ParseTime(v); err == nil {
+		return max(time.Until(t), 0), true
+	}
+	return 0, false
+}
+
+// jitter spreads a computed backoff over [d/2, d] ("equal jitter") so many
+// clients hit by the same outage do not retry in step.
+var jitter = func(d time.Duration) time.Duration {
+	if d < 2 {
+		return d
+	}
+	return d/2 + rand.N(d/2+1)
 }

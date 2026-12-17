@@ -413,6 +413,7 @@ Local, macOS ARM64, Go 1.27.4: `gofmt`, `go vet`, `go test -race ./...`, Linux a
 
 - P4-1 `TestAnthropicCacheBreakpointSkipsVolatileState`: with trailing task state, `cache_control` sits on the tool result and not on the state block.
 - P6-1 `TestStreamIdleWatchdog`: a stalled stream returns `ErrInterrupted` at the idle limit; a stream that is slower in total than the limit, but never silent for it, completes.
+- P6-2 `TestRetryDelayWaitsOutRateLimits` (HTTP date, past date), `TestRetryJitterStaysInRange` (no header: [d/2, d] and varied; an explicit header is not jittered), `TestBusyProviderIsRetriedAfterAPause` (first busy wait within [2.5 s, 5 s]).
 
 ## RC180 goh upgrade and first release
 
