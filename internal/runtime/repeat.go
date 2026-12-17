@@ -18,6 +18,11 @@ const repeatLimit = 3
 
 const repeatStopped = "Stopped: this exact call was repeated"
 
+// alternateStopped marks the other stuck shape: two calls taking turns
+// (A B A B …), which the identical-call count never sees (OpenHands' stuck
+// detector checks the same pattern).
+const alternateStopped = "Stopped: two calls were repeated alternately"
+
 // checkRepeat returns a non-empty tool result text when the call must not run.
 // From the third identical call on, the user must approve it even if the tool
 // itself is already granted; without an interactive approver the run stops.
@@ -30,18 +35,47 @@ func (a *Agent) checkRepeat(ctx context.Context, c core.Call, preview string) (s
 	} else {
 		a.lastCall, a.repeats = key, 1
 	}
-	if a.repeats < repeatLimit || c.Function.Name == "question" || c.Function.Name == "job_output" {
+	if c.Function.Name == "question" || c.Function.Name == "job_output" {
 		return "", nil
 	}
+	a.recentCalls = append(a.recentCalls, key)
+	if len(a.recentCalls) > 2*repeatLimit {
+		a.recentCalls = a.recentCalls[1:]
+	}
+	if a.repeats < repeatLimit && alternating(a.recentCalls) {
+		a.recentCalls = nil // ask once per stretch, not on every later call
+		return a.askStuck(ctx, c, preview, fmt.Sprintf("The model has alternated between two calls %d times in a row (this %s call is one of them). It may be stuck.", repeatLimit, c.Function.Name), alternateStopped+"; nobody was available to approve it.")
+	}
+	if a.repeats < repeatLimit {
+		return "", nil
+	}
+	return a.askStuck(ctx, c, preview, fmt.Sprintf("The model has requested this exact %s call %d times in a row. It may be stuck.", c.Function.Name, a.repeats), fmt.Sprintf("%s %d times; nobody was available to approve it.", repeatStopped, a.repeats))
+}
+
+// alternating reports a full window of two distinct calls taking turns.
+func alternating(keys []string) bool {
+	if len(keys) < 2*repeatLimit || keys[0] == keys[1] {
+		return false
+	}
+	for i := 2; i < len(keys); i++ {
+		if keys[i] != keys[i-2] {
+			return false
+		}
+	}
+	return true
+}
+
+// askStuck asks the user whether a call that looks stuck may run again.
+func (a *Agent) askStuck(ctx context.Context, c core.Call, preview, why, unattended string) (string, error) {
 	if len(preview) > 2048 {
 		preview = strings.ToValidUTF8(preview[:2048], "") + "…"
 	}
 	d, err := a.Permission(ctx, core.Permission{Tool: "repeated_call",
-		Preview:   fmt.Sprintf("The model has requested this exact %s call %d times in a row. It may be stuck.\n\n%s\n\nAllow it again?", c.Function.Name, a.repeats, preview),
+		Preview:   fmt.Sprintf("%s\n\n%s\n\nAllow it again?", why, preview),
 		Arguments: []byte(c.Function.Arguments)})
 	switch {
 	case errors.Is(err, errPermission):
-		return fmt.Sprintf("%s %d times; nobody was available to approve it.", repeatStopped, a.repeats), nil
+		return unattended, nil
 	case err != nil:
 		if ctx.Err() != nil {
 			return "Not executed: run interrupted", nil
