@@ -120,6 +120,10 @@ func TestProviderEndpointConfigurationRejectedWithoutEcho(t *testing.T) {
 }
 
 func TestRetryDelayWaitsOutRateLimits(t *testing.T) {
+	old := jitter
+	jitter = func(d time.Duration) time.Duration { return d }
+	defer func() { jitter = old }()
+	date := time.Now().Add(9 * time.Second).UTC().Format(http.TimeFormat)
 	for _, c := range []struct {
 		status     int
 		retryAfter string
@@ -135,10 +139,33 @@ func TestRetryDelayWaitsOutRateLimits(t *testing.T) {
 		{503, "20", 0, 5 * time.Second},
 		{503, "", 0, 100 * time.Millisecond},
 		{503, "soon", 0, 100 * time.Millisecond},
+		{429, "Wed, 21 Oct 2015 07:28:00 GMT", 0, 0}, // a past date: retry now
 	} {
 		if got := retryDelay(c.status, c.retryAfter, c.attempt, 100*time.Millisecond); got != c.want {
 			t.Errorf("%d %q attempt %d: %v, want %v", c.status, c.retryAfter, c.attempt, got, c.want)
 		}
+	}
+	// An HTTP-date is honoured (RFC 9110 §10.2.3); one second of slack for the clock.
+	if got := retryDelay(429, date, 0, 0); got < 7*time.Second || got > 9*time.Second {
+		t.Errorf("date Retry-After: %v", got)
+	}
+}
+
+// Without a Retry-After, waits are spread so many clients do not retry in step.
+func TestRetryJitterStaysInRange(t *testing.T) {
+	seen := map[time.Duration]bool{}
+	for range 50 {
+		d := retryDelay(429, "", 1, 0) // base 4s
+		if d < 2*time.Second || d > 4*time.Second {
+			t.Fatalf("jittered delay %v out of [2s, 4s]", d)
+		}
+		seen[d] = true
+	}
+	if len(seen) < 2 {
+		t.Fatal("no jitter")
+	}
+	if retryDelay(429, "3", 0, 0) != 3*time.Second {
+		t.Fatal("an explicit Retry-After must not be jittered")
 	}
 }
 

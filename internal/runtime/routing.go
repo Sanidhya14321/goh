@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"strings"
 	"time"
 
@@ -398,4 +399,8 @@ func (a *Agent) recordFailover(purpose, from, to, reason, state, detail string) 
 // itself overloaded inside the stream; busyWait is the pause before each.
 const busyRetries = 3
 
-var busyWait = func(retry int) time.Duration { return time.Duration(5<<(retry-1)) * time.Second } // 5, 10, 20 s
+// The base is 5, 10, 20 s, spread over [base/2, base] so clients do not retry in step.
+var busyWait = func(retry int) time.Duration {
+	base := time.Duration(5<<(retry-1)) * time.Second
+	return base/2 + rand.N(base/2+1)
+}
