@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -231,7 +232,7 @@ func (a *Agent) accessDecision(p core.Permission) (allow bool, confine string, l
 // confinedSandbox is the sandbox for a command an access level allowed in
 // folder: writes only there and in temporary folders, goh's own settings,
 // keys and sessions unreadable, network as configured (on by default).
-func (a *Agent) confinedSandbox(folder string) *sandbox.Policy {
+func (a *Agent) confinedSandbox(folder string) (p *sandbox.Policy) {
 	c := a.Config
 	sb := core.SandboxConfig{Enabled: true, Network: true}
 	if c.Sandbox != nil {
@@ -239,14 +240,23 @@ func (a *Agent) confinedSandbox(folder string) *sandbox.Policy {
 		sb.Writable = c.Sandbox.Writable
 	}
 	c.Sandbox = &sb
+	defer func() {
+		// Unprompted commands never need a key: hiding these stops an
+		// injected instruction from reading one and sending it out.
+		if home, err := os.UserHomeDir(); err == nil && p != nil {
+			for _, d := range credentialDirs {
+				p.Protected = append(p.Protected, filepath.Join(home, d))
+			}
+		}
+	}()
 	if root, ok := strings.CutPrefix(folder, readOnlyConfine); ok {
 		// Allowed because it only reads: nothing in the project is writable.
 		sb.Writable = nil
-		p := sandboxPolicy(c, root)
+		p = sandboxPolicy(c, root)
 		p.Writable = sandbox.TempDirs()
 		return p
 	}
-	p := sandboxPolicy(c, folder)
+	p = sandboxPolicy(c, folder)
 	p.ReadOnly = append(p.ReadOnly, a.stricterFolders(folder)...)
 	return p
 }

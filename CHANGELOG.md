@@ -13,6 +13,7 @@ Each entry lists user-visible changes; evidence for each is in
 - Retry waits read `Retry-After` as an HTTP date as well as seconds. When no header is given, waits are spread at random over half to all of the backoff, so clients hit by the same outage do not all retry at once.
 - Anthropic's `model_context_window_exceeded` stop reason ends the run as `budget_exhausted`, like `max_tokens`. Before, it failed with an unsupported-finish error.
 - `repo_map` caches hold one full scan (256 files). A repeat map of a project with more than 32 source files no longer re-parses almost every file.
+- Sandboxed commands can no longer read `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.azure`, `~/.kube`, `~/.docker`, `~/.config/gcloud` or `~/.config/gh`, so a prompt injection cannot read a key and send it out in one unprompted Auto command. Under Auto, commands that need them (`git push` over SSH, `aws`, `gh`) now fail with a permission error; under Ask and Auto-edit they are asked about and, once approved, can still read them.
 
 **Checks that count** (from the benchmark: 14 of 66 runs got a needless reminder)
 - A passing check chained after commands that changed files (`gofmt -w a.go && go test ./...`) now verifies
