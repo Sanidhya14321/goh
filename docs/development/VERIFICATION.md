@@ -416,6 +416,7 @@ Local, macOS ARM64, Go 1.27.4: `gofmt`, `go vet`, `go test -race ./...`, Linux a
 - P6-2 `TestRetryDelayWaitsOutRateLimits` (HTTP date, past date), `TestRetryJitterStaysInRange` (no header: [d/2, d] and varied; an explicit header is not jittered), `TestBusyProviderIsRetriedAfterAPause` (first busy wait within [2.5 s, 5 s]).
 - P6-3 `TestAnthropicFinishErrorsAndPartialTools`: `model_context_window_exceeded` maps to `length`. `pause_turn` is still refused, because goh sends no Anthropic server tools.
 - K1 `TestRepoMapCacheHoldsOneScan`: 40 files, second unfiltered map has 40 parse-cache hits (was 8).
+- S1 `TestSandboxHidesHomeCredentialFolders` (real sandbox, macOS): an Auto-confined `cat ~/.ssh/… ~/.aws/credentials ok.txt` prints only the project file.
 
 ## RC180 goh upgrade and first release
 

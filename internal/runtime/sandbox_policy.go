@@ -9,6 +9,11 @@ import (
 	"github.com/Sanidhya14321/goh/internal/sandbox"
 )
 
+// credentialDirs are folders under the home folder that hold keys and
+// cloud or cluster credentials. Commands an access level runs without asking
+// cannot read them (confinedSandbox); approved commands still can.
+var credentialDirs = []string{".ssh", ".aws", ".gnupg", ".azure", ".kube", ".docker", ".config/gcloud", ".config/gh"}
+
 // sandboxPolicy turns the user's sandbox setting into a policy: writes only
 // in the project, temporary folders and listed paths; GoHarness's own config,
 // credentials and session state are unreadable.
