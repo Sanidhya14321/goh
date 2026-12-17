@@ -1211,7 +1211,12 @@ func (a *Agent) prepare(name string, b json.RawMessage) (string, bool, error) {
 }
 
 // execute runs one approved tool call, wrapped by any configured hooks.
-func (a *Agent) execute(ctx context.Context, c core.Call) tools.Result {
+func (a *Agent) execute(ctx context.Context, c core.Call) (r tools.Result) {
+	if redactedOutput[c.Function.Name] {
+		// Command output goes to the journal and the provider: mask secrets
+		// first. File reads stay exact, so an edit cannot write a mask back.
+		defer func() { r.Content = redactOutput(r.Content) }()
+	}
 	if len(a.Config.Hooks) == 0 {
 		return a.executeTool(ctx, c)
 	}
