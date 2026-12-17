@@ -58,8 +58,11 @@ def stats(runs):
         lo, hi = bootstrap_ci(rates)
         mean = sum(rates) / max(1, len(rates))
         k = {a["n"] for a in r.values()}
+        calls = sum(a.get("edit_calls", 0) for a in r.values())
+        errors = sum(a.get("edit_errors", 0) for a in r.values())
+        edits = f"; edit errors {errors}/{calls} ({100 * errors / calls:.0f}%)" if calls else ""
         lines.append(f"- {name}: solve rate {100 * mean:.0f}% [{100 * lo:.0f}, {100 * hi:.0f}] over {len(rates)} tasks; "
-                     f"pass^{'/'.join(map(str, sorted(k)))} {100 * pass_all(r):.0f}%")
+                     f"pass^{'/'.join(map(str, sorted(k)))} {100 * pass_all(r):.0f}%{edits}")
     base_name, base = runs[0]
     for name, r in runs[1:]:
         shared = sorted(set(base) & set(r))
@@ -84,7 +87,11 @@ def load(path):
 def per_task(rows):
     out = {}
     for r in rows:
-        a = out.setdefault(r["task"], {"n": 0, "solved": 0, "false": 0, "requests": 0, "tools": 0, "input": 0, "cached": 0, "output": 0, "seconds": 0.0, "recall": 0.0, "graded": 0})
+        a = out.setdefault(r["task"], {"n": 0, "solved": 0, "false": 0, "requests": 0, "tools": 0, "input": 0, "cached": 0, "output": 0, "seconds": 0.0, "recall": 0.0, "graded": 0, "edit_calls": 0, "edit_errors": 0})
+        for name in ("edit_file", "apply_patch", "write_file"):
+            st = (r.get("tool_stats") or {}).get(name) or {}
+            a["edit_calls"] += st.get("calls", 0)
+            a["edit_errors"] += st.get("errors", 0)
         usage = r.get("usage_by_purpose") or {}
         a["n"] += 1
         a["solved"] += bool(r.get("resolved"))
@@ -117,7 +124,7 @@ def main():
     print(f"Runs: {names}\n")
     print("| Task | Solved | False done | Requests | Tool calls | Input tokens | Cached | Output tokens | Seconds | Gold recall |")
     print("|---|---|---|---|---|---|---|---|---|---|")
-    totals = [{"n": 0, "solved": 0, "false": 0, "requests": 0, "tools": 0, "input": 0, "cached": 0, "output": 0, "seconds": 0.0, "recall": 0.0, "graded": 0} for _ in runs]
+    totals = [{"n": 0, "solved": 0, "false": 0, "requests": 0, "tools": 0, "input": 0, "cached": 0, "output": 0, "seconds": 0.0, "recall": 0.0, "graded": 0, "edit_calls": 0, "edit_errors": 0} for _ in runs]
     for t in tasks:
         cells = {k: [] for k in ("solved", "false", "requests", "tools", "input", "cached", "output", "seconds", "recall")}
         for i, (_, r) in enumerate(runs):

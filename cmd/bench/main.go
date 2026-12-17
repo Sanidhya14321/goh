@@ -184,11 +184,14 @@ type Result struct {
 	TerminalEvents  int    `json:"terminal_events"`
 	StreamProblem   string `json:"stream_problem,omitempty"`
 	// Route and accounting from the run itself.
-	Model    string                   `json:"model,omitempty"`
-	Protocol string                   `json:"protocol,omitempty"`
-	Profile  string                   `json:"profile,omitempty"`
-	Usage    map[string]purposeTokens `json:"usage_by_purpose,omitempty"` // from the session journals: turn, compaction, title, fallback; children included
-	Children int                      `json:"child_sessions"`
+	Model    string `json:"model,omitempty"`
+	Protocol string `json:"protocol,omitempty"`
+	Profile  string `json:"profile,omitempty"`
+	Effort   string `json:"reasoning_effort,omitempty"`
+	// ToolStats counts calls and error results per tool (edit failure rates).
+	ToolStats map[string]toolStat      `json:"tool_stats,omitempty"`
+	Usage     map[string]purposeTokens `json:"usage_by_purpose,omitempty"` // from the session journals: turn, compaction, title, fallback; children included
+	Children  int                      `json:"child_sessions"`
 	// Retrieval telemetry (tasks with gold_files) and the optional
 	// generated-reproducer audit.
 	Retrieval  *retrievalStats `json:"retrieval,omitempty"`
@@ -207,6 +210,11 @@ type Result struct {
 	AnswerOK      *bool   `json:"answer_ok,omitempty"`
 	ProjectWrites int     `json:"project_writes"`
 	WithinBudget  *bool   `json:"within_budget,omitempty"`
+}
+
+type toolStat struct {
+	Calls  int `json:"calls"`
+	Errors int `json:"errors"`
 }
 
 // purposeTokens is reported usage for one purpose across every session the
@@ -715,6 +723,7 @@ func readEvents(rd io.Reader, r *Result, start time.Time) {
 	sc := bufio.NewScanner(rd)
 	sc.Buffer(make([]byte, 1<<20), 64<<20)
 	last := ""
+	toolNames := map[string]string{} // call id -> tool name
 	for sc.Scan() {
 		var e struct {
 			Type string          `json:"type"`
@@ -727,9 +736,33 @@ func readEvents(rd io.Reader, r *Result, start time.Time) {
 		last = e.Type
 		switch e.Type {
 		case "run_started":
-			var d struct{ Model, Protocol, Profile string }
+			var d struct {
+				Model, Protocol, Profile string
+				Effort                   string `json:"reasoning_effort"`
+			}
 			if json.Unmarshal(e.Data, &d) == nil && r.Model == "" {
-				r.Model, r.Protocol, r.Profile = d.Model, d.Protocol, d.Profile
+				r.Model, r.Protocol, r.Profile, r.Effort = d.Model, d.Protocol, d.Profile, d.Effort
+			}
+		case "tool_started":
+			var d struct{ ID, Name string }
+			if json.Unmarshal(e.Data, &d) == nil && d.Name != "" {
+				if r.ToolStats == nil {
+					r.ToolStats = map[string]toolStat{}
+				}
+				st := r.ToolStats[d.Name]
+				st.Calls++
+				r.ToolStats[d.Name] = st
+				toolNames[d.ID] = d.Name
+			}
+		case "tool_finished":
+			var d struct {
+				ID     string
+				Result struct{ Error bool } `json:"result"`
+			}
+			if json.Unmarshal(e.Data, &d) == nil && d.Result.Error && toolNames[d.ID] != "" {
+				st := r.ToolStats[toolNames[d.ID]]
+				st.Errors++
+				r.ToolStats[toolNames[d.ID]] = st
 			}
 		case "tool_requested":
 			r.ToolCalls++

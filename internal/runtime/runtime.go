@@ -655,7 +655,7 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 	}
 	started := time.Now()
 	a.resetBudget(started)
-	a.event("run_started", map[string]any{"model": a.Config.Model, "protocol": a.Config.EffectiveProtocol(), "project": a.Store.Project, "profile": a.Config.Profile, "agent": a.Config.Agent, "agent_mode": a.Config.AgentMode})
+	a.event("run_started", map[string]any{"model": a.Config.Model, "protocol": a.Config.EffectiveProtocol(), "project": a.Store.Project, "profile": a.Config.Profile, "agent": a.Config.Agent, "agent_mode": a.Config.AgentMode, "reasoning_effort": a.Config.ReasoningEffort})
 	defer func() { status, err = a.endRun(ctx, status, err, started, true) }()
 	if e := a.Store.Append("run_started", map[string]any{"model": a.Config.Model, "protocol": a.Config.EffectiveProtocol(), "profile": a.Config.Profile, "agent": a.Config.Agent, "agent_mode": a.Config.AgentMode}); e != nil {
 		return "failed", e
