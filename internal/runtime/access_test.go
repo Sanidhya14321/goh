@@ -311,3 +311,33 @@ func TestAccessNeedsEnforceableBoundary(t *testing.T) {
 		t.Error("full access asked")
 	}
 }
+
+// Phase review S2: commands auto runs unasked have no network unless the
+// user turned it on; commands that obviously need it ask instead of failing.
+func TestAutoCommandsRunOffline(t *testing.T) {
+	saved := sandboxSupported
+	t.Cleanup(func() { sandboxSupported = saved })
+	sandboxSupported = func() bool { return true }
+	a, root, probe := accessHarness(t)
+	a.SetSessionAccess(core.AccessAuto)
+	if a.confinedSandbox(root).Network {
+		t.Fatal("auto-confined command has network by default")
+	}
+	for _, cmd := range []string{"npm install", "cd web && pip install -r req.txt", "git push origin main", "curl https://example.com", "go mod download"} {
+		if asked, _ := probe("shell", map[string]string{"command": cmd}); !asked {
+			t.Errorf("%q ran unasked without network", cmd)
+		}
+	}
+	for _, cmd := range []string{"go test ./...", "npm test", "git status", "make build"} {
+		if asked, _ := probe("shell", map[string]string{"command": cmd}); asked {
+			t.Errorf("%q asked", cmd)
+		}
+	}
+	a.Config.Sandbox = &core.SandboxConfig{Network: true}
+	if !a.confinedSandbox(root).Network {
+		t.Fatal("sandbox.network true was ignored")
+	}
+	if asked, _ := probe("shell", map[string]string{"command": "npm install"}); asked {
+		t.Error("with network on, npm install still asked")
+	}
+}
