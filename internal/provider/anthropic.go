@@ -748,7 +748,8 @@ func parseAnthropicStream(r io.Reader, delta func(string), reasoning func(string
 				reply.Finish = "stop"
 			case "tool_use":
 				reply.Finish = "tool_calls"
-			case "max_tokens":
+			case "max_tokens", "model_context_window_exceeded":
+				// Both mean the reply was cut off by a token limit.
 				reply.Finish = "length"
 			case "refusal":
 				reply.Finish = "content_filter"

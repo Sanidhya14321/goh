@@ -281,7 +281,7 @@ func TestAnthropicUnsupportedContentAndFinish(t *testing.T) {
 }
 
 func TestAnthropicFinishErrorsAndPartialTools(t *testing.T) {
-	for reason, want := range map[string]string{"max_tokens": "length", "refusal": "content_filter"} {
+	for reason, want := range map[string]string{"max_tokens": "length", "model_context_window_exceeded": "length", "refusal": "content_filter"} {
 		r, err := ParseAnthropic(strings.NewReader(anthroStart()+anthroText("partial")+anthroFinish(reason)+anthroStop()), nil)
 		var finishErr *FinishError
 		if !errors.As(err, &finishErr) || finishErr.Reason != want || len(r.Message.ToolCalls) > 0 || r.Message.Content != "" {
