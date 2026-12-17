@@ -55,6 +55,7 @@ type Agent struct {
 	// then continues in build mode.
 	HandoffPlan     string
 	lastCall        string
+	recentCalls     []string // last calls, for the alternation check
 	repeats         int
 	degraded        map[string]string
 	Config          core.Config
@@ -625,7 +626,7 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 	a.Store.SetRunID(a.runID)
 	status = "failed"
 	a.invalid = map[string]int{}
-	a.lastCall, a.repeats = "", 0
+	a.lastCall, a.repeats, a.recentCalls = "", 0, nil
 	a.operation, a.titleSource = "run", prompt
 	a.runPrompt = prompt
 	a.resetOutcome(true)
@@ -927,6 +928,8 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 				}
 				if strings.HasPrefix(stop, repeatStopped) {
 					haltReason = "the model repeated an identical tool call; stopped for review"
+				} else if strings.HasPrefix(stop, alternateStopped) {
+					haltReason = "the model alternated between two tool calls; stopped for review"
 				}
 				i++
 				continue

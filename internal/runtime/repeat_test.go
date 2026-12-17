@@ -99,3 +99,30 @@ func TestDifferentArgumentsResetRepeatCount(t *testing.T) {
 		t.Fatal(status, err)
 	}
 }
+
+// Phase review P2-L3: a model that alternates between two calls (A B A B …)
+// is as stuck as one that repeats one call, and is stopped the same way.
+func TestAlternatingCallsStopHeadlessRun(t *testing.T) {
+	a, root := testAgent(t)
+	os.WriteFile(filepath.Join(root, "a.txt"), []byte("x"), 0o600)
+	os.WriteFile(filepath.Join(root, "b.txt"), []byte("y"), 0o600)
+	a.Approve = nil
+	n := 0
+	a.Provider = modelFunc(func(context.Context, []core.Message, []core.Tool, func(string)) (core.Reply, error) {
+		if n++; n > 20 {
+			return answer(), nil
+		}
+		path := "a.txt"
+		if n%2 == 0 {
+			path = "b.txt"
+		}
+		return answer(toolCall("c", "read_file", map[string]any{"path": path})), nil
+	})
+	status, err := a.Run(context.Background(), "go")
+	if status != "needs_permission" || err == nil || !strings.Contains(err.Error(), "alternat") {
+		t.Fatal(status, err, n)
+	}
+	if ok, _ := countResults(a); ok != repeatLimit*2-1 {
+		t.Fatalf("ran %d calls before stopping", ok)
+	}
+}
