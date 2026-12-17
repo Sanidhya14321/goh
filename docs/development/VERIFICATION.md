@@ -415,6 +415,7 @@ Local, macOS ARM64, Go 1.27.4: `gofmt`, `go vet`, `go test -race ./...`, Linux a
 - P6-1 `TestStreamIdleWatchdog`: a stalled stream returns `ErrInterrupted` at the idle limit; a stream that is slower in total than the limit, but never silent for it, completes.
 - P6-2 `TestRetryDelayWaitsOutRateLimits` (HTTP date, past date), `TestRetryJitterStaysInRange` (no header: [d/2, d] and varied; an explicit header is not jittered), `TestBusyProviderIsRetriedAfterAPause` (first busy wait within [2.5 s, 5 s]).
 - P6-3 `TestAnthropicFinishErrorsAndPartialTools`: `model_context_window_exceeded` maps to `length`. `pause_turn` is still refused, because goh sends no Anthropic server tools.
+- K1 `TestRepoMapCacheHoldsOneScan`: 40 files, second unfiltered map has 40 parse-cache hits (was 8).
 
 ## RC180 goh upgrade and first release
 
