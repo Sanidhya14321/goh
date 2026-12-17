@@ -37,6 +37,8 @@ type anthropicRequest struct {
 	MaxTokens int                `json:"max_tokens"`
 	Thinking  *anthropicThinking `json:"thinking,omitempty"`
 	Output    *anthropicOutput   `json:"output_config,omitempty"`
+	// volatileTail counts trailing message blocks rebuilt every request.
+	volatileTail int
 }
 type anthropicThinking struct {
 	Type         string `json:"type"`
@@ -288,6 +290,7 @@ func EncodeAnthropic(config core.Config, messages []core.Message, tools []core.T
 	wire := map[string]string{}
 	started := false
 	for _, m := range messages {
+		body.volatileTail = 0
 		if !anthropicString(m.Content, anthropicMaxText, false) {
 			return invalid()
 		}
@@ -319,6 +322,9 @@ func EncodeAnthropic(config core.Config, messages []core.Message, tools []core.T
 				blocks = append(blocks, map[string]any{"type": "image", "source": map[string]any{"type": "base64", "media_type": img.MediaType, "data": img.Data}})
 			}
 			appendMessage("user", blocks)
+			if m.Volatile {
+				body.volatileTail = len(blocks)
+			}
 		case "assistant":
 			if len(pending) != 0 || len(m.ToolCalls) > anthropicMaxBlocks {
 				return invalid()
@@ -864,22 +870,31 @@ func markAnthropicCache(body *anthropicRequest) {
 	if len(body.Messages) == 0 {
 		return
 	}
-	last := &body.Messages[len(body.Messages)-1]
-	for i := len(last.Content) - 1; i >= 0; i-- {
-		raw, err := json.Marshal(last.Content[i])
-		if err != nil {
+	// Skip trailing volatile blocks: a breakpoint on them would write a
+	// prefix the next request (with fresh task state) can never read.
+	skip := body.volatileTail
+	for mi := len(body.Messages) - 1; mi >= 0; mi-- {
+		msg := &body.Messages[mi]
+		for i := len(msg.Content) - 1; i >= 0; i-- {
+			if skip > 0 {
+				skip--
+				continue
+			}
+			raw, err := json.Marshal(msg.Content[i])
+			if err != nil {
+				return
+			}
+			var block map[string]any
+			if json.Unmarshal(raw, &block) != nil {
+				return
+			}
+			// Thinking blocks cannot carry a breakpoint; mark the block before.
+			if t, _ := block["type"].(string); t == "thinking" || t == "redacted_thinking" {
+				continue
+			}
+			block["cache_control"] = ephemeral
+			msg.Content[i] = block
 			return
 		}
-		var block map[string]any
-		if json.Unmarshal(raw, &block) != nil {
-			return
-		}
-		// Thinking blocks cannot carry a breakpoint; mark the block before.
-		if t, _ := block["type"].(string); t == "thinking" || t == "redacted_thinking" {
-			continue
-		}
-		block["cache_control"] = ephemeral
-		last.Content[i] = block
-		return
 	}
 }

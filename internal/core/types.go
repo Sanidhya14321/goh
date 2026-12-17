@@ -34,6 +34,9 @@ type Message struct {
 	// repair requests, pinned instructions). It is not a user turn for
 	// undo, revert, timeline or statistics, and never sent to providers.
 	Automatic bool `json:"automatic,omitempty"`
+	// Volatile marks a message rebuilt for every request (session task
+	// state). It is never journaled, and prompt-cache breakpoints skip it.
+	Volatile bool `json:"-"`
 }
 
 // Image is an attached picture; Data is standard base64 without a prefix.

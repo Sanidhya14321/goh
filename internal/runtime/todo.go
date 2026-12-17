@@ -130,7 +130,7 @@ func (a *Agent) withTaskContext(history []core.Message) []core.Message {
 	if last := history[len(history)-1]; last.Role == "assistant" && len(last.ToolCalls) > 0 {
 		return history
 	}
-	ms := append(append([]core.Message(nil), history...), core.Message{Role: "user", Content: "[Session state, not a new request] " + a.taskContext()})
+	ms := append(append([]core.Message(nil), history...), core.Message{Role: "user", Content: "[Session state, not a new request] " + a.taskContext(), Volatile: true})
 	return ms
 }
 func TodoDisplay(todos []core.Todo) string {
