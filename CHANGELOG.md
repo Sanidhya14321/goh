@@ -9,6 +9,7 @@ Each entry lists user-visible changes; evidence for each is in
 **Phase review** (`docs/development/phase-review/SUMMARY.md`)
 - Anthropic: with todos active, the conversation is now read from the prompt cache. The cache breakpoint used to sit on the
   task-state block, which changes every request, so every turn wrote a cache entry that was never read.
+- A model stream that sends nothing for 5 minutes ends as a dropped stream, so retry and failover take over. The 10-minute limit on the whole request is gone, so long replies that keep streaming are no longer cut off.
 
 **Checks that count** (from the benchmark: 14 of 66 runs got a needless reminder)
 - A passing check chained after commands that changed files (`gofmt -w a.go && go test ./...`) now verifies

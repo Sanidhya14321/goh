@@ -412,6 +412,7 @@ Local, macOS ARM64, Go 1.27.4: `gofmt`, `go vet`, `go test -race ./...`, Linux a
 ## Phase review (Dec 2026)
 
 - P4-1 `TestAnthropicCacheBreakpointSkipsVolatileState`: with trailing task state, `cache_control` sits on the tool result and not on the state block.
+- P6-1 `TestStreamIdleWatchdog`: a stalled stream returns `ErrInterrupted` at the idle limit; a stream that is slower in total than the limit, but never silent for it, completes.
 
 ## RC180 goh upgrade and first release
 
