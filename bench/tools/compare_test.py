@@ -28,6 +28,11 @@ class Stats(unittest.TestCase):
         self.assertIn("1 better, 0 worse, 2 shared tasks", out)
         self.assertIn("input tokens -50 per attempt", out)
 
+    def test_edit_errors(self):
+        rows = [{"task": "a", "scored": True, "resolved": True, "tool_stats": {"edit_file": {"calls": 4, "errors": 1}, "shell": {"calls": 9, "errors": 9}}}]
+        out = "\n".join(compare.stats([("x", compare.per_task(rows))]))
+        self.assertIn("edit errors 1/4 (25%)", out)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -423,6 +423,7 @@ Local, macOS ARM64, Go 1.27.4: `gofmt`, `go vet`, `go test -race ./...`, Linux a
 - P8-4 `TestRunCostWithoutACap`: 1M input and 100k output tokens at $1 and $10 per million give `cost_usd` 2 on the usage record and on `run_finished`. Reasoning tokens are not split out yet (backlog: needs all three parsers).
 - S4 `TestCommandOutputIsRedactedBeforeJournal`: an echoed `sk-ant-…` key and a `DEPLOY_TOKEN` value reach neither the `tool_result` record nor the model.
 - S5 `TestMCPSessionGrantIsPinnedToTheDefinition`: one ask covers repeat calls, a changed description asks again; `TestAgentMCPJournalsAndRecovery` (`--allow`-style plain grants) still passes.
+- P3-1, P9-4 `TestReadEventsCountsToolErrorsAndEffort`: two `edit_file` calls, one an error, and one `shell` call are counted; `reasoning_effort` comes from `run_started`. `compare_test.py` `test_edit_errors`: 1/4 (25%), shell errors excluded.
 
 ## RC180 goh upgrade and first release
 
