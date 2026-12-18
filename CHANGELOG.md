@@ -31,6 +31,7 @@ Each entry lists user-visible changes; evidence for each is in
 - A run's check record (`verification_detail.evidence`) adds `failed_before: true` when the same check command failed earlier in the run and passed after the change: fail-to-pass evidence.
 - New experiment `independent-review`: before a run that changed files ends, a fresh read-only explore subagent, which has not seen the conversation, reviews the request against the changed files and returns a pass/fail verdict. A failing verdict goes back to the model once. It is off by default until an A/B run measures it (arXiv 2610.34577 reports +5.9 to +9.5 points on Terminal-Bench 2.1 at 1.13–1.25× the cost).
 - New experiment `tainted-approvals`: once a run has read web, search or MCP output, session approvals of `webfetch` and `websearch` stop applying for the rest of that run. An injected instruction then cannot use an earlier approval to send data out unseen. `--allow` grants still apply.
+- `model_roles.escalation` names a stronger profile. After a run's first failure signal (a failed configured check, or a failing independent review), its remaining turns use that profile, and a `model_escalated` record says why.
 
 **Checks that count** (from the benchmark: 14 of 66 runs got a needless reminder)
 - A passing check chained after commands that changed files (`gofmt -w a.go && go test ./...`) now verifies

@@ -434,6 +434,7 @@ Local, macOS ARM64, Go 1.27.4: `gofmt`, `go vet`, `go test -race ./...`, Linux a
 - P2-L2 `TestEvidenceRecordsFailToPass`: `test -f new.txt` fails, the file is created, the check passes, and `failed_before` is true; when the check only ever passed, it is false.
 - P2-L1 `TestIndependentReviewHandsBackOnce`: one review runs, its prompt carries the request and the changed file, and the failing problem reaches the model once. The run then completes.
 - S3 `TestUntrustedInputSuspendsEgressSessionGrants`: one ask covers repeat `websearch` calls until MCP output is read, then it asks again; a file read does not taint the run.
+- P6-6 `TestEscalationRoleAfterAFailedCheck`: the base model's fix fails `verify`, and the next two turns use the `strong` profile, whose fix passes (outcome `verified`). Without the role, nothing changes (the existing verify tests still pass).
 
 ## RC180 goh upgrade and first release
 

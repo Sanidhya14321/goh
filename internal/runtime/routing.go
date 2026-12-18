@@ -409,3 +409,26 @@ var busyWait = func(retry int) time.Duration {
 	base := time.Duration(5<<(retry-1)) * time.Second
 	return base/2 + rand.N(base/2+1)
 }
+
+// escalate moves the rest of this run's turns to the model_roles.escalation
+// profile after a failure signal (a failed configured check, a failing
+// independent review): a two-step cascade in the spirit of FrugalGPT and
+// RouteLLM, where the cheaper model runs until it shows it is struggling.
+// Without that role, or once escalated, it does nothing.
+func (a *Agent) escalate(reason string) error {
+	if a.escalatedModel != nil {
+		return nil
+	}
+	if _, ok := a.Config.ModelRoles["escalation"]; !ok {
+		return nil
+	}
+	model, config, err := a.modelForRole("escalation")
+	if err != nil {
+		return err
+	}
+	a.escalatedModel, a.escalatedConfig = model, config
+	d := map[string]any{"reason": reason, "profile": config.Profile, "model": config.Model}
+	a.event("model_escalated", d)
+	return a.Store.Append("model_escalated", d)
+}
+

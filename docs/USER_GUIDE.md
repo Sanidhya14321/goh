@@ -800,7 +800,10 @@ goh snapshots undo SESSION --yes
 "model_roles": {"compaction": "fast-summary", "task": "worker", "explore": "fast-summary"}
 ```
 
-Unset roles inherit; `explore` falls back to `task`. Roles never change permissions.
+Unset roles inherit; `explore` falls back to `task`. Roles never change permissions. `escalation` names a
+stronger profile that takes over the rest of a run's turns after its first failure signal (a configured
+check that failed, or a failing `independent-review`); `run_finished` is preceded by a `model_escalated`
+record when it happens.
 
 ---
 

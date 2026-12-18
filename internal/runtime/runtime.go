@@ -61,6 +61,8 @@ type Agent struct {
 	reviewed        bool            // the independent review ran this run
 	tainted         bool            // this run read outside content (web, search, MCP): egress session grants pause
 	sessionGranted  map[string]bool // grants made by session approval (as opposed to --allow)
+	escalatedModel  Model           // model_roles.escalation, once a failure signal moved this run to it
+	escalatedConfig core.Config
 	repeats         int
 	degraded        map[string]string
 	Config          core.Config
@@ -814,7 +816,11 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 			size, _ := requestBytes(history, defs)
 			a.phases.assembled(time.Since(assemblyStart).Milliseconds(), size)
 		}
-		reply, e := a.completeWithFailover(reasoningCtx, "turn", a.Provider, a.Config, history, defs, func(s string) { a.event("assistant_updated", map[string]any{"text": s}) })
+		turnModel, turnConfig := a.Provider, a.Config
+		if a.escalatedModel != nil {
+			turnModel, turnConfig = a.escalatedModel, a.escalatedConfig
+		}
+		reply, e := a.completeWithFailover(reasoningCtx, "turn", turnModel, turnConfig, history, defs, func(s string) { a.event("assistant_updated", map[string]any{"text": s}) })
 		if e != nil && a.servedBy == "" && a.adaptToRequestCap(e, history, defs) {
 			turn-- // nothing was generated; compact to the stated cap and resend
 			continue
@@ -878,6 +884,9 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 						return "failed", e
 					}
 					a.event("completion_check", map[string]any{"reason": "independent review found problems", "experiment": core.ExperimentIndependentReview})
+					if e := a.escalate("independent review found problems"); e != nil {
+						return "failed", e
+					}
 					continue
 				}
 			}
@@ -890,6 +899,9 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 				}
 				return st, e
 			} else if retry {
+				if e := a.escalate("configured check failed"); e != nil {
+					return "failed", e
+				}
 				continue // the failed check was handed back for one more attempt
 			}
 			return "completed", nil
