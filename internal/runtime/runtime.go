@@ -61,7 +61,10 @@ type Agent struct {
 	reviewed        bool            // the independent review ran this run
 	tainted         bool            // this run read outside content (web, search, MCP): egress session grants pause
 	sessionGranted  map[string]bool // grants made by session approval (as opposed to --allow)
-	escalatedModel  Model           // model_roles.escalation, once a failure signal moved this run to it
+	steerMu         sync.Mutex
+	steering        []string // messages sent into the active run, delivered before its next request
+	steerOpen       bool     // a run is accepting steering
+	escalatedModel  Model    // model_roles.escalation, once a failure signal moved this run to it
 	escalatedConfig core.Config
 	repeats         int
 	degraded        map[string]string
@@ -633,6 +636,8 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 	if a.Remote != nil {
 		return a.Remote(ctx, prompt)
 	}
+	a.openSteering(true)
+	defer a.openSteering(false)
 	a.phases = nil
 	if a.depth == 0 && phasesEnabled() {
 		a.phases = newRunPhases()
@@ -797,6 +802,9 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 				seen, defs = g, buildDefinitions()
 				a.event("tools_changed", map[string]any{"tools": len(defs)})
 			}
+		}
+		if e := a.deliverSteering(); e != nil {
+			return "failed", e
 		}
 		if e := a.tokenBudgetErr(); e != nil {
 			// Checked before compaction too: a summary is a model call.

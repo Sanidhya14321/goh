@@ -15,7 +15,8 @@ const maxQueued = 5
 type queuedSubmitMsg struct{}
 
 // activeKey edits the composer while a run is active. Enter queues the draft
-// (as in OpenCode's queued prompts); shortcuts that would open dialogs stay
+// (as in OpenCode's queued prompts), or with "/steer text" sends text into the
+// running run; shortcuts that would open dialogs stay
 // unavailable until the run ends. Esc cancels the run.
 func (m *model) activeKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch v.String() {
@@ -26,8 +27,20 @@ func (m *model) activeKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.cycleAccess()
 	case "enter":
 		prompt := strings.TrimSpace(m.input)
+		steer, steering := strings.CutPrefix(prompt, "/steer ")
 		switch {
 		case prompt == "":
+		case steering && m.attached():
+			m.status = "/steer works in a local session only; the draft is kept"
+		case steering && strings.TrimSpace(steer) != "":
+			// Delivered into this run before its next model request.
+			if err := m.a.Steer(strings.TrimSpace(steer)); err != nil {
+				m.status = "Not sent: " + err.Error() + "; the draft is kept"
+				break
+			}
+			m.input, m.inputCursor = "", 0
+			m.status = "running"
+			m.log += "\n[steer] " + Safe(firstLine(steer)) + "\n"
 		case commands.IsCommand(prompt):
 			m.status = "Commands run after this run finishes; the draft is kept"
 		case len(m.queue) >= maxQueued:

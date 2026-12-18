@@ -199,6 +199,9 @@ model list goes back to the picker, and a failed step is explained there.
 - **Enter** sends; **Alt+Enter** or **Ctrl+J** adds a line. Multi-line paste is supported.
 - During a run, Enter queues up to five prompts, sent in order after the run completes. If the run
   fails, is cancelled or stops for input, queued prompts return to the composer.
+- During a run, `/steer TEXT` and Enter sends TEXT into that run instead: it reaches the model before
+  its next request (after the current tool calls finish) and is saved in the session like any message.
+  Local sessions only; not while attached to `goh serve`.
 - Left/Right, Home/End, Ctrl+A/Ctrl+E, Ctrl+W (delete word), Ctrl+U (clear).
 - Up/Down move through lines, then through prompt history.
 - Tab completes slash commands, including configured custom commands.
