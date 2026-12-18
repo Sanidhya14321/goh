@@ -40,6 +40,8 @@ type Record struct {
 	Type    string          `json:"type"`
 	Data    json.RawMessage `json:"data"`
 	Time    int64           `json:"time,omitempty"`
+	// RunID groups the records one run (prompt, compaction, shell) wrote.
+	RunID string `json:"run_id,omitempty"`
 }
 type Info struct {
 	ID      string `json:"id"`
@@ -54,6 +56,7 @@ type Store struct {
 	file    *os.File
 	records []Record
 	failed  error
+	runID   string // stamped on every record appended while set
 	// readOnly marks a view opened with OpenReadOnly: another process
 	// owns the journal, and every write is refused.
 	readOnly bool
@@ -385,8 +388,9 @@ func (s *Store) appendAt(kind string, data any, at int64) error {
 	if err != nil {
 		return err
 	}
-	record := Record{Version: Version, Type: kind, Data: encoded, Time: at}
+	record := Record{Version: Version, Type: kind, Data: encoded, Time: at, RunID: s.runID}
 	if at <= 0 {
+		record.RunID = ""
 		record.Version, record.Time = 1, 0
 	}
 	line, err := json.Marshal(record)
@@ -410,6 +414,13 @@ func (s *Store) appendAt(kind string, data any, at int64) error {
 	}
 	s.records = append(s.records, record)
 	return nil
+}
+
+// SetRunID stamps later records with a run's id; "" stops stamping.
+func (s *Store) SetRunID(id string) {
+	s.mu.Lock()
+	s.runID = id
+	s.mu.Unlock()
 }
 
 func (s *Store) Records() []Record {

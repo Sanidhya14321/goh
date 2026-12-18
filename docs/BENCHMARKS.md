@@ -154,6 +154,13 @@ bin/goh-bench --goh bin/goh --attempts 2 --only spec-chat-hello,spec-bugfix-larg
 python3 bench/tools/compare.py bench/results/<before> bench/results/<after>
 ```
 
+`compare.py` ends with the scorecard statistics (phase review P9-0/P9-1): each column's solve rate with a
+95% interval over tasks, pass^k, the edit-tool error rate, and paired differences against the first column
+with a sign test. With about 40 tasks the interval is roughly ±10 points, so treat smaller solve-rate changes
+as noise and judge them on tokens, requests and time. To exercise compaction, which no ordinary run reaches,
+add a small-window arm: `--arm "small=--context-window=32768"` (P4-2). Each result also records
+`reasoning_effort` and per-tool `tool_stats` (calls and errors).
+
 This spends model quota. Put Go on `PATH`, and keep `--out` outside the system temporary folder (the
 sandbox refuses a writable temporary folder that overlaps the project). Tasks without a container image
 need `-host-grading`, which runs model-edited code on this machine.

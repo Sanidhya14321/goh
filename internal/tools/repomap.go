@@ -22,7 +22,7 @@ const mapMaxFile = 256 << 10
 const mapMaxBytes = 8 << 20
 const mapMaxFiles = 256
 const mapMaxSymbols = 2000
-const mapCacheEntries = 32
+const mapCacheEntries = mapMaxFiles // one full scan, so a repeat map re-parses nothing
 const mapMaxResult = 32 << 10
 
 type mapArgs struct {

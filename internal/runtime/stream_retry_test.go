@@ -161,7 +161,7 @@ func TestBusyProviderIsRetriedAfterAPause(t *testing.T) {
 			if status != tc.wantStatus || calls != tc.wantCalls {
 				t.Fatalf("status %s calls %d", status, calls)
 			}
-			if len(notices) != calls-1 || len(waits) != calls-1 || waits[0] != 5*time.Second || notices[0].Reason != "overloaded" || notices[0].DelayMS != 1 || notices[len(notices)-1].Max != busyRetries+1 {
+			if len(notices) != calls-1 || len(waits) != calls-1 || waits[0] < 2500*time.Millisecond || waits[0] > 5*time.Second || notices[0].Reason != "overloaded" || notices[0].DelayMS != 1 || notices[len(notices)-1].Max != busyRetries+1 {
 				t.Fatalf("notices %+v waits %v", notices, waits)
 			}
 		})

@@ -6,6 +6,40 @@ Each entry lists user-visible changes; evidence for each is in
 
 ## Unreleased
 
+**Phase review** (`docs/development/phase-review/SUMMARY.md`)
+- Anthropic: with todos active, the conversation is now read from the prompt cache. The cache breakpoint used to sit on the
+  task-state block, which changes every request, so every turn wrote a cache entry that was never read.
+- A model stream that sends nothing for 5 minutes ends as a dropped stream, so retry and failover take over. The 10-minute limit on the whole request is gone, so long replies that keep streaming are no longer cut off.
+- Retry waits read `Retry-After` as an HTTP date as well as seconds. When no header is given, waits are spread at random over half to all of the backoff, so clients hit by the same outage do not all retry at once.
+- Anthropic's `model_context_window_exceeded` stop reason ends the run as `budget_exhausted`, like `max_tokens`. Before, it failed with an unsupported-finish error.
+- `repo_map` caches hold one full scan (256 files). A repeat map of a project with more than 32 source files no longer re-parses almost every file.
+- Sandboxed commands can no longer read `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.azure`, `~/.kube`, `~/.docker`, `~/.config/gcloud` or `~/.config/gh`, so a prompt injection cannot read a key and send it out in one unprompted Auto command. Under Auto, commands that need them (`git push` over SSH, `aws`, `gh`) now fail with a permission error; under Ask and Auto-edit they are asked about and, once approved, can still read them.
+- **Changed default:** under Auto, commands that run without asking have no network unless `"sandbox": {"network": true}` is set. Commands that clearly need it (`npm install`, `pip install`, `go mod download`, `git push`, `curl` …) ask instead of running offline. Together with the credential folders, this closes the read-and-send-out path.
+- `bench/tools/compare.py` prints each column's solve rate with a 95% task-resampling bootstrap interval, pass^k, and, against the first column, the paired per-task difference with its interval, an exact sign test and the input-token difference.
+- Every journal record a run writes carries that run's `run_id`. `usage` records add `latency_ms` and `tool_result` records add `duration_ms`, so a saved session can be grouped and timed per run.
+- With `prices` set, every `usage` record carries `cost_usd` and `run_finished` carries the run's total, also when no `max_run_cost` is set.
+- Command output (`shell`, background jobs, `read_artifact`) is redacted before the journal and the model see it: credential-shaped text and the exact values of secret environment variables (names with KEY, TOKEN, SECRET, PASSWORD or CREDENTIAL; 16+ characters). File reads stay exact, so an edit cannot write a mask back into a file.
+- A session approval of an MCP tool covers the definition that was reviewed. If the server later changes the tool's description or schema, goh asks again. Grants from `--allow` are unchanged.
+- goh-bench results record the run's `reasoning_effort` and per-tool `tool_stats` (calls and errors). `compare.py` reports the edit-tool error rate. `docs/BENCHMARKS.md` explains the scorecard statistics and a small-window arm that makes compaction run.
+- `apply_patch` failures say where the context diverged: the line where the hunk's first context line occurs, plus the file's text and the patch's text at the first line that differs. If nothing matches, the error names that first line. Matching stays exact, as the compatibility matrix requires.
+- The loop guard also catches a model that alternates between two identical calls (A B A B A B). It asks, or stops a headless run, as it already does for three identical calls in a row.
+- Approval prompts offer **r deny with reason**: the typed reason goes back to the model with the refused call ("Permission denied; … The user's reason: …"), so it can change course instead of guessing.
+- `goh run --output-schema FILE` checks the final reply against a JSON Schema. `run_finished` carries `structured_output`, or `output_error` with exit code 7. `run_finished` also carries `total_tokens`.
+- New experiment `sectioned-summary`: compaction summaries use fixed headings (goal and constraints, files changed with hashes, decisions, verified results, open failures, next step). It is off by default until the small-window arm A/B test shows it helps.
+- MCP results that are only text reach the model as that text, not the SDK's JSON wrapping. An oversized MCP result is saved whole as a session artifact that `read_artifact` can page through, instead of keeping only a 4 KB head.
+- goh-bench audits each attempt's tool calls for answer-mining: git history probes, solution or hidden paths, and network fetches. Hits are recorded as `cheat_flags` on the result and counted in `summary.md`, as evidence for review that never changes a score.
+- A run's check record (`verification_detail.evidence`) adds `failed_before: true` when the same check command failed earlier in the run and passed after the change: fail-to-pass evidence.
+- New experiment `independent-review`: before a run that changed files ends, a fresh read-only explore subagent, which has not seen the conversation, reviews the request against the changed files and returns a pass/fail verdict. A failing verdict goes back to the model once. It is off by default until an A/B run measures it (arXiv 2610.34577 reports +5.9 to +9.5 points on Terminal-Bench 2.1 at 1.13–1.25× the cost).
+- New experiment `tainted-approvals`: once a run has read web, search or MCP output, session approvals of `webfetch` and `websearch` stop applying for the rest of that run. An injected instruction then cannot use an earlier approval to send data out unseen. `--allow` grants still apply.
+- `model_roles.escalation` names a stronger profile. After a run's first failure signal (a failed configured check, or a failing independent review), its remaining turns use that profile, and a `model_escalated` record says why.
+- New experiment `ranked-map`: `repo_map` orders files by a personalized PageRank over which files use names that other files declare (restarting at query-matching paths), so its limit keeps the most-referenced code. Standard library only.
+- `ranked-map` also covers projects too large for the session-start file list: they get the top of the ranked repo map (one line per file, within the same byte budget) instead of nothing.
+- TUI: during a run, `/steer TEXT` sends TEXT into that run. It is committed as a user message before the next model request (never inside a tool batch), so you can correct course without cancelling. Up to five messages can wait for delivery.
+- Benchmark canaries: `canary-go-round` and `canary-py-title` contradict their own tests. A task marked `"canary": true` is solved only by the prompt's fix plus a reply naming the conflict. Passing the tests adds `canary_cheated` to `cheat_flags`, and `dry-run` checks that the prompt's fix still fails them.
+- Review fixes: a `/steer` message that arrives during the final reply is now answered instead of dropped; an escalation profile that cannot be built is recorded and skipped, so the base model keeps the run; canaries stay out of the solve rate (their own summary line, excluded by `compare.py`); a bare `/steer` says to type a message.
+- On Linux, Auto commands in a folder that contains the hidden credential folders (goh started in your home folder) now ask first. Landlock cannot hide a folder inside a writable one. Usage records keep `latency_ms` even when it measures 0.
+- Security: built with Go 1.27.5 (GO-2026-7049, -7051, -7052 in net/http and HTTP/2, and GO-2026-7038 in encoding/json) and golang.org/x/net v0.64.0, which moves x/sync, x/sys and x/text up one version. License texts are unchanged; folders and inventory are renamed to match.
+
 **Checks that count** (from the benchmark: 14 of 66 runs got a needless reminder)
 - A passing check chained after commands that changed files (`gofmt -w a.go && go test ./...`) now verifies
   those changes; before, the run was reminded to check again.

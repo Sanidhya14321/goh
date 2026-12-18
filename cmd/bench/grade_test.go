@@ -264,3 +264,23 @@ func TestNoModelReplyIsNotScored(t *testing.T) {
 		}
 	}
 }
+
+// Phase review P3-1 and P9-4: each attempt records the reasoning effort and,
+// per tool, how many calls ran and how many returned an error.
+func TestReadEventsCountsToolErrorsAndEffort(t *testing.T) {
+	in := strings.Join([]string{
+		`{"type":"run_started","data":{"model":"m","reasoning_effort":"high"}}`,
+		`{"type":"tool_started","data":{"id":"1","name":"edit_file"}}`,
+		`{"type":"tool_finished","data":{"id":"1","result":{"content":"no match","error":true}}}`,
+		`{"type":"tool_started","data":{"id":"2","name":"edit_file"}}`,
+		`{"type":"tool_finished","data":{"id":"2","result":{"content":"ok"}}}`,
+		`{"type":"tool_started","data":{"id":"3","name":"shell"}}`,
+		`{"type":"tool_finished","data":{"id":"3","result":{"content":"ok"}}}`,
+		`{"type":"run_finished","data":{"status":"completed"}}`,
+	}, "\n") + "\n"
+	var r Result
+	readEvents(strings.NewReader(in), &r, time.Now())
+	if r.Effort != "high" || r.ToolStats["edit_file"] != (toolStat{Calls: 2, Errors: 1}) || r.ToolStats["shell"] != (toolStat{Calls: 1}) {
+		t.Fatalf("%q %+v", r.Effort, r.ToolStats)
+	}
+}

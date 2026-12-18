@@ -7,6 +7,8 @@ package mcpclient
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -876,6 +878,20 @@ func (m *Manager) refreshTools(ctx context.Context, name string, session *mcp.Cl
 }
 
 // Generation changes whenever the offered tools change after Connect.
+// Fingerprint identifies a tool's current definition (name, description and
+// input schema); it changes when the server changes the tool.
+func (m *Manager) Fingerprint(name string) string {
+	m.mu.Lock()
+	b, ok := m.bindings[name]
+	m.mu.Unlock()
+	if !ok {
+		return ""
+	}
+	raw, _ := json.Marshal(b.definition)
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:8])
+}
+
 func (m *Manager) Generation() uint64 {
 	m.mu.Lock()
 	defer m.mu.Unlock()

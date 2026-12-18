@@ -40,6 +40,7 @@ type External interface {
 	Execute(context.Context, string, json.RawMessage) tools.Result
 }
 type Agent struct {
+	toolBegan         sync.Map // tool call id -> start time, for duration_ms
 	Web               *webfetch.Client
 	LSP               *lspclient.Manager
 	readyIntegrations map[string]bool
@@ -361,7 +362,10 @@ func (a *Agent) Permission(ctx context.Context, p core.Permission) (core.Decisio
 			return a.afterPermission(d, p)
 		}
 	}
-	granted := a.Grants[p.Tool] || (scope != "" && a.scopedGrants[scopedKey])
+	grantKey := a.grantKey(p.Tool)
+	// A plain-name grant is the operator's (--allow); session approvals of an
+	// MCP tool are stored under its pinned key.
+	granted := a.Grants[p.Tool] || a.Grants[grantKey] || (scope != "" && a.scopedGrants[scopedKey])
 	d := core.Decision{Allow: granted && rule != "ask"}
 	var e error
 	if !d.Allow {
@@ -384,7 +388,7 @@ func (a *Agent) Permission(ctx context.Context, p core.Permission) (core.Decisio
 			}
 			a.scopedGrants[scopedKey] = true
 		} else {
-			a.Grants[p.Tool] = true
+			a.Grants[grantKey] = true
 		}
 	}
 	data := map[string]any{"tool": p.Tool, "allowed": d.Allow, "session": d.Session}
@@ -618,6 +622,7 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 	}
 	a.seq = 0
 	a.runID = ID()
+	a.Store.SetRunID(a.runID)
 	status = "failed"
 	a.invalid = map[string]int{}
 	a.lastCall, a.repeats = "", 0
@@ -650,7 +655,7 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 	}
 	started := time.Now()
 	a.resetBudget(started)
-	a.event("run_started", map[string]any{"model": a.Config.Model, "protocol": a.Config.EffectiveProtocol(), "project": a.Store.Project, "profile": a.Config.Profile, "agent": a.Config.Agent, "agent_mode": a.Config.AgentMode})
+	a.event("run_started", map[string]any{"model": a.Config.Model, "protocol": a.Config.EffectiveProtocol(), "project": a.Store.Project, "profile": a.Config.Profile, "agent": a.Config.Agent, "agent_mode": a.Config.AgentMode, "reasoning_effort": a.Config.ReasoningEffort})
 	defer func() { status, err = a.endRun(ctx, status, err, started, true) }()
 	if e := a.Store.Append("run_started", map[string]any{"model": a.Config.Model, "protocol": a.Config.EffectiveProtocol(), "profile": a.Config.Profile, "agent": a.Config.Agent, "agent_mode": a.Config.AgentMode}); e != nil {
 		return "failed", e
@@ -1108,9 +1113,21 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 	}
 	return "budget_exhausted", errors.New("model turn limit reached")
 }
+
+// grantKey is the session-grant key for a tool. An MCP tool's key includes a
+// fingerprint of its definition, so a server that changes a tool after it
+// was approved (a "rug pull") is asked about again.
+func (a *Agent) grantKey(tool string) string {
+	if fp, ok := a.External.(interface{ Fingerprint(string) string }); ok && a.External.Has(tool) {
+		return tool + "\x00def:" + fp.Fingerprint(tool)
+	}
+	return tool
+}
+
 func (a *Agent) start(c core.Call) error {
 	a.phases.toolStarted(c.ID, c.Function.Name)
 	d := map[string]any{"id": c.ID, "name": c.Function.Name, "arguments": json.RawMessage(c.Function.Arguments)}
+	a.toolBegan.Store(c.ID, time.Now())
 	if e := a.Store.Append("tool_start", d); e != nil {
 		return e
 	}
@@ -1120,6 +1137,9 @@ func (a *Agent) start(c core.Call) error {
 func (a *Agent) finish(c core.Call, r tools.Result) error {
 	a.trackOutcome(c, r)
 	d := map[string]any{"id": c.ID, "result": r}
+	if began, ok := a.toolBegan.LoadAndDelete(c.ID); ok {
+		d["duration_ms"] = time.Since(began.(time.Time)).Milliseconds()
+	}
 	if e := a.Store.Append("tool_result", d); e != nil {
 		return e
 	}
@@ -1205,7 +1225,12 @@ func (a *Agent) prepare(name string, b json.RawMessage) (string, bool, error) {
 }
 
 // execute runs one approved tool call, wrapped by any configured hooks.
-func (a *Agent) execute(ctx context.Context, c core.Call) tools.Result {
+func (a *Agent) execute(ctx context.Context, c core.Call) (r tools.Result) {
+	if redactedOutput[c.Function.Name] {
+		// Command output goes to the journal and the provider: mask secrets
+		// first. File reads stay exact, so an edit cannot write a mask back.
+		defer func() { r.Content = redactOutput(r.Content) }()
+	}
 	if len(a.Config.Hooks) == 0 {
 		return a.executeTool(ctx, c)
 	}
@@ -1664,6 +1689,9 @@ func (a *Agent) endRun(ctx context.Context, status string, err error, started ti
 	if a.usageMissing > 0 {
 		d["usage_missing_calls"] = a.usageMissing
 	}
+	if a.runCost > 0 {
+		d["cost_usd"] = a.runCost
+	}
 	if status == "completed" || a.verifyFailed {
 		d["outcome"] = a.outcome()
 		d["verification_detail"] = a.outcomeDetail()
@@ -1674,6 +1702,7 @@ func (a *Agent) endRun(ctx context.Context, status string, err error, started ti
 	}
 	journalStart := time.Now()
 	journalErr := a.Store.Append("run_finished", d)
+	a.Store.SetRunID("")
 	a.phases.finishStep("journal", time.Since(journalStart).Milliseconds())
 	if e := journalErr; e != nil {
 		status = "failed"

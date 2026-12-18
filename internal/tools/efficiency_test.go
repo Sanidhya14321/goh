@@ -320,3 +320,18 @@ func BenchmarkRepoMapQuery(b *testing.B) {
 		})
 	}
 }
+
+// One full scan fits in the parse cache, so a second unfiltered repo_map on a
+// project larger than the old 32-entry cache re-parses nothing.
+func TestRepoMapCacheHoldsOneScan(t *testing.T) {
+	root := t.TempDir()
+	e, _ := New(root, t.TempDir())
+	for i := range 40 {
+		os.WriteFile(filepath.Join(root, fmt.Sprintf("f%02d.go", i)), []byte(fmt.Sprintf("package demo\nfunc F%d() {}\n", i)), 0600)
+	}
+	e.Execute(context.Background(), "repo_map", json.RawMessage(`{}`))
+	second := decodeEfficiency(t, e.Execute(context.Background(), "repo_map", json.RawMessage(`{}`)))
+	if second["files_scanned"] != float64(40) || second["parse_cache_hits"] != float64(40) {
+		t.Fatal(second)
+	}
+}

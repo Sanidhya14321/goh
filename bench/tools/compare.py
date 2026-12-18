@@ -11,8 +11,71 @@ journals), cached share, output tokens, seconds and, for tasks with
 gold_files, how many of the files the fix needs the agent read (recall).
 Use it after each change: the same tasks, the same attempts, before and
 after.
+
+Below the table it prints the statistics the phase-review scorecard asks for
+(docs/development/phase-review/P9-evaluation.md): each column's solve rate with
+a 95% bootstrap interval that resamples tasks (attempts of one task are not
+independent), pass^k (tasks solved on every attempt), and, for each column
+against the first, the paired per-task difference with its interval and an
+exact two-sided sign test. Standard library only; seeded, so reruns agree.
 """
-import glob, json, os, sys
+import glob, json, math, os, random, sys
+
+BOOT = 2000
+
+
+def bootstrap_ci(values, boot=BOOT, seed=7):
+    """95% percentile interval of the mean, resampling the given per-task values."""
+    if not values:
+        return (float("nan"), float("nan"))
+    rng = random.Random(seed)
+    n = len(values)
+    means = sorted(sum(rng.choice(values) for _ in range(n)) / n for _ in range(boot))
+    return (means[int(0.025 * boot)], means[int(0.975 * boot) - 1])
+
+
+def sign_test(diffs):
+    """Exact two-sided sign test p-value; ties are dropped."""
+    wins = sum(d > 0 for d in diffs)
+    losses = sum(d < 0 for d in diffs)
+    n = wins + losses
+    if n == 0:
+        return 1.0
+    k = min(wins, losses)
+    p = sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n
+    return min(1.0, 2 * p)
+
+
+def pass_all(tasks):
+    """Share of tasks solved on every attempt (pass^k with k = attempts run)."""
+    return sum(a["solved"] == a["n"] for a in tasks.values()) / max(1, len(tasks))
+
+
+def stats(runs):
+    lines = ["", "Statistics (95% intervals resample tasks; first column is the baseline):", ""]
+    for name, r in runs:
+        rates = [a["solved"] / a["n"] for a in r.values()]
+        lo, hi = bootstrap_ci(rates)
+        mean = sum(rates) / max(1, len(rates))
+        k = {a["n"] for a in r.values()}
+        calls = sum(a.get("edit_calls", 0) for a in r.values())
+        errors = sum(a.get("edit_errors", 0) for a in r.values())
+        edits = f"; edit errors {errors}/{calls} ({100 * errors / calls:.0f}%)" if calls else ""
+        lines.append(f"- {name}: solve rate {100 * mean:.0f}% [{100 * lo:.0f}, {100 * hi:.0f}] over {len(rates)} tasks; "
+                     f"pass^{'/'.join(map(str, sorted(k)))} {100 * pass_all(r):.0f}%{edits}")
+    base_name, base = runs[0]
+    for name, r in runs[1:]:
+        shared = sorted(set(base) & set(r))
+        if not shared:
+            continue
+        d = [r[t]["solved"] / r[t]["n"] - base[t]["solved"] / base[t]["n"] for t in shared]
+        lo, hi = bootstrap_ci(d)
+        tok = [r[t]["input"] / r[t]["n"] - base[t]["input"] / base[t]["n"] for t in shared]
+        tlo, thi = bootstrap_ci(tok)
+        lines.append(f"- {name} vs {base_name}: solve rate {100 * sum(d) / len(d):+.0f} points [{100 * lo:+.0f}, {100 * hi:+.0f}], "
+                     f"sign test p={sign_test(d):.3f} ({sum(x > 0 for x in d)} better, {sum(x < 0 for x in d)} worse, {len(shared)} shared tasks); "
+                     f"input tokens {sum(tok) / len(tok):+,.0f} per attempt [{tlo:+,.0f}, {thi:+,.0f}]")
+    return lines
 
 
 def load(path):
@@ -24,7 +87,11 @@ def load(path):
 def per_task(rows):
     out = {}
     for r in rows:
-        a = out.setdefault(r["task"], {"n": 0, "solved": 0, "false": 0, "requests": 0, "tools": 0, "input": 0, "cached": 0, "output": 0, "seconds": 0.0, "recall": 0.0, "graded": 0})
+        a = out.setdefault(r["task"], {"n": 0, "solved": 0, "false": 0, "requests": 0, "tools": 0, "input": 0, "cached": 0, "output": 0, "seconds": 0.0, "recall": 0.0, "graded": 0, "edit_calls": 0, "edit_errors": 0})
+        for name in ("edit_file", "apply_patch", "write_file"):
+            st = (r.get("tool_stats") or {}).get(name) or {}
+            a["edit_calls"] += st.get("calls", 0)
+            a["edit_errors"] += st.get("errors", 0)
         usage = r.get("usage_by_purpose") or {}
         a["n"] += 1
         a["solved"] += bool(r.get("resolved"))
@@ -57,7 +124,7 @@ def main():
     print(f"Runs: {names}\n")
     print("| Task | Solved | False done | Requests | Tool calls | Input tokens | Cached | Output tokens | Seconds | Gold recall |")
     print("|---|---|---|---|---|---|---|---|---|---|")
-    totals = [{"n": 0, "solved": 0, "false": 0, "requests": 0, "tools": 0, "input": 0, "cached": 0, "output": 0, "seconds": 0.0, "recall": 0.0, "graded": 0} for _ in runs]
+    totals = [{"n": 0, "solved": 0, "false": 0, "requests": 0, "tools": 0, "input": 0, "cached": 0, "output": 0, "seconds": 0.0, "recall": 0.0, "graded": 0, "edit_calls": 0, "edit_errors": 0} for _ in runs]
     for t in tasks:
         cells = {k: [] for k in ("solved", "false", "requests", "tools", "input", "cached", "output", "seconds", "recall")}
         for i, (_, r) in enumerate(runs):
@@ -95,6 +162,7 @@ def main():
                 vals.append(f'{tot[k] / max(1, tot["n"]):,.1f}' if k in ("requests", "tools") else f'{tot[k] / max(1, tot["n"]):,.0f}')
         row.append(" → ".join(vals))
     print("| **All (per attempt)** | " + " | ".join(row) + " |")
+    print("\n".join(stats(runs)))
 
 
 if __name__ == "__main__":

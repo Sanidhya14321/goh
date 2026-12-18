@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"mime"
 	"net/http"
 	"net/url"
@@ -73,8 +74,27 @@ type Client struct {
 	HTTP   *http.Client
 }
 
+// streamIdle ends a request that has sent nothing for this long. There is no
+// total timeout, so a long but live reply is never cut off. Five minutes
+// leaves room for silent reasoning and local model loads before first byte.
+var streamIdle = 5 * time.Minute
+
+// idleBody re-arms the idle timer on every read that returns data.
+type idleBody struct {
+	io.Reader
+	t *time.Timer
+}
+
+func (b idleBody) Read(p []byte) (int, error) {
+	n, err := b.Reader.Read(p)
+	if n > 0 {
+		b.t.Reset(streamIdle)
+	}
+	return n, err
+}
+
 func New(c core.Config) *Client {
-	return &Client{Config: c, HTTP: &http.Client{Timeout: 10 * time.Minute}}
+	return &Client{Config: c, HTTP: &http.Client{}}
 }
 func (c *Client) Complete(ctx context.Context, messages []core.Message, tools []core.Tool, delta func(string)) (core.Reply, error) {
 	if err := c.Config.ValidateProtocol(); err != nil {
@@ -158,8 +178,19 @@ func (c *Client) Complete(ctx context.Context, messages []core.Message, tools []
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 	renewed, droppedCacheKey := false, false
+	var cancels []context.CancelFunc
+	defer func() {
+		for _, cancel := range cancels {
+			cancel()
+		}
+	}()
 	for attempt := 0; attempt < 3; attempt++ {
-		req, e := http.NewRequestWithContext(ctx, "POST", endpoint, bytes.NewReader(b))
+		// Each attempt gets its own idle watchdog; a stall surfaces as a
+		// dropped stream (ErrInterrupted), which retry and failover handle.
+		actx, cancel := context.WithCancel(ctx)
+		cancels = append(cancels, cancel)
+		idle := time.AfterFunc(streamIdle, cancel)
+		req, e := http.NewRequestWithContext(actx, "POST", endpoint, bytes.NewReader(b))
 		if e != nil {
 			return core.Reply{}, errors.New("invalid provider request configuration")
 		}
@@ -198,7 +229,8 @@ func (c *Client) Complete(ctx context.Context, messages []core.Message, tools []
 				if !anthropic && !responses && mediaType == "application/json" {
 					read = parseJSONCompletion
 				}
-				reply, e := read(resp.Body, delta)
+				reply, e := read(idleBody{resp.Body, idle}, delta)
+				idle.Stop()
 				resp.Body.Close()
 				if e == nil && (responses && len(reply.Message.ResponsesReasoning) != 0 || anthropic && len(reply.Message.AnthropicThinking) != 0) {
 					reply.Message.ResponsesRoute = responsesRoute(c.Config)
@@ -255,8 +287,8 @@ func (c *Client) Complete(ctx context.Context, messages []core.Message, tools []
 			}
 			delay = retryDelay(resp.StatusCode, resp.Header.Get("Retry-After"), attempt, delay)
 			if resp.StatusCode == 429 && retry {
-				if seconds, e := strconv.ParseFloat(strings.TrimSpace(resp.Header.Get("Retry-After")), 64); e == nil && seconds > 0 && seconds < 1e9 {
-					wait = max(wait, time.Duration(seconds*float64(time.Second)))
+				if d, ok := parseRetryAfter(resp.Header.Get("Retry-After")); ok {
+					wait = max(wait, d)
 				}
 				if wait > maxRateLimitWait {
 					// A quota that resets in minutes or hours: retrying
@@ -520,8 +552,30 @@ func retryDelay(status int, retryAfter string, attempt int, fallback time.Durati
 		limit = 30 * time.Second
 		fallback = time.Duration(attempt+1) * 2 * time.Second
 	}
-	if seconds, err := strconv.ParseFloat(strings.TrimSpace(retryAfter), 64); err == nil && seconds >= 0 && seconds < 1e6 {
-		fallback = time.Duration(seconds * float64(time.Second))
+	if d, ok := parseRetryAfter(retryAfter); ok {
+		return min(d, limit)
 	}
-	return min(fallback, limit)
+	return min(jitter(fallback), limit)
+}
+
+// parseRetryAfter reads both Retry-After forms (RFC 9110 §10.2.3): delay
+// seconds or an HTTP-date; a date in the past means retry now.
+func parseRetryAfter(v string) (time.Duration, bool) {
+	v = strings.TrimSpace(v)
+	if seconds, err := strconv.ParseFloat(v, 64); err == nil && seconds >= 0 && seconds < 1e6 {
+		return time.Duration(seconds * float64(time.Second)), true
+	}
+	if t, err := http.ParseTime(v); err == nil {
+		return max(time.Until(t), 0), true
+	}
+	return 0, false
+}
+
+// jitter spreads a computed backoff over [d/2, d] ("equal jitter") so many
+// clients hit by the same outage do not retry in step.
+var jitter = func(d time.Duration) time.Duration {
+	if d < 2 {
+		return d
+	}
+	return d/2 + rand.N(d/2+1)
 }
