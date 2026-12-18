@@ -431,4 +431,3 @@ func (a *Agent) escalate(reason string) error {
 	a.event("model_escalated", d)
 	return a.Store.Append("model_escalated", d)
 }
-
