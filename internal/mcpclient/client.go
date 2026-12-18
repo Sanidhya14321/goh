@@ -66,6 +66,9 @@ type Manager struct {
 	ask AskFunc
 	// generation counts tool-list changes after Connect.
 	generation uint64
+	// SaveArtifact, when set, keeps an oversized result whole so the model
+	// can page through it (read_artifact) instead of seeing only a head.
+	SaveArtifact func(text string) (string, error)
 }
 
 // maxReconnects bounds automatic restarts of one server per run.
@@ -500,18 +503,57 @@ func (m *Manager) Execute(ctx context.Context, name string, args json.RawMessage
 	if e != nil {
 		return fail(e)
 	}
-	if len(encoded) > maxResult {
+	// A result of text only goes to the model as that text: the SDK's JSON
+	// wrapping costs tokens and carries nothing more.
+	content := string(encoded)
+	if text, ok := plainText(result); ok {
+		content = text
+	}
+	if len(content) > maxResult {
 		// The server answered, so the action ran: report it as done (not as
 		// an error the model might retry) and keep a bounded excerpt.
-		head := string(encoded[:4096])
+		head := content[:4096]
 		for len(head) > 0 && !utf8.ValidString(head) {
 			head = head[:len(head)-1]
 		}
-		out, _ := json.Marshal(map[string]any{"status": "completed_output_truncated", "server_reported_error": result.IsError, "bytes": len(encoded), "head": head,
-			"note": "The MCP server completed this call; its output was too large and is truncated. Do not repeat the call to see more output."})
+		d := map[string]any{"status": "completed_output_truncated", "server_reported_error": result.IsError, "bytes": len(content), "head": head,
+			"note": "The MCP server completed this call; its output was too large and is truncated. Do not repeat the call to see more output."}
+		m.mu.Lock()
+		save := m.SaveArtifact
+		m.mu.Unlock()
+		if save != nil {
+			if id, err := save(content); err == nil {
+				d["artifact_id"] = id
+				d["note"] = "The MCP server completed this call; its output was too large to show whole. Page through it with read_artifact; do not repeat the call."
+			}
+		}
+		out, _ := json.Marshal(d)
 		return tools.Result{Content: string(out), Error: result.IsError}
 	}
-	return tools.Result{Content: string(encoded), Error: result.IsError}
+	return tools.Result{Content: content, Error: result.IsError}
+}
+
+// WithArtifacts sets where oversized results are kept (kind "mcp").
+func WithArtifacts(m *Manager, save func(kind, text string) (string, error)) *Manager {
+	m.SaveArtifact = func(text string) (string, error) { return save("mcp", text) }
+	return m
+}
+
+// plainText joins a result made only of text items with no structured
+// content; anything else (images, resources, structured output) stays JSON.
+func plainText(r *mcp.CallToolResult) (string, bool) {
+	if r.StructuredContent != nil || len(r.Content) == 0 {
+		return "", false
+	}
+	parts := make([]string, 0, len(r.Content))
+	for _, c := range r.Content {
+		t, ok := c.(*mcp.TextContent)
+		if !ok {
+			return "", false
+		}
+		parts = append(parts, t.Text)
+	}
+	return strings.Join(parts, "\n"), true
 }
 
 // reconnect stops a dead server, forgets its tools and connects it again

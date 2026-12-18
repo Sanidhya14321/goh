@@ -707,7 +707,7 @@ func runCommand(args []string, skipChooser bool, notice, draft string) error {
 		a.SetSessionAccess(accessLevel)
 	}
 	a.ExternalFactory = func() agent.External {
-		return mcpclient.ForAgent(mcpclient.New(c.MCP, store.Project, a.Permission), a.Ask != nil, a.AskForIntegration)
+		return mcpclient.ForAgent(mcpclient.WithArtifacts(mcpclient.New(c.MCP, store.Project, a.Permission), a.Tools.SaveArtifact), a.Ask != nil, a.AskForIntegration)
 	}
 	if command == "chat" {
 		tui.Version = version
