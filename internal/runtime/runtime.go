@@ -205,6 +205,7 @@ func New(c core.Config, s *session.Store) (*Agent, error) {
 	t.AllowGeneratedEdits = c.AllowGeneratedEdits
 	t.LineEdits = c.LineEdits
 	t.RelatedExpansion = c.Experiment(core.ExperimentRetrievalExpansion)
+	t.RankedMap = c.Experiment(core.ExperimentRankedMap)
 	t.Sandbox = sandboxPolicy(c, s.Project)
 	if c.SessionDir != "" {
 		// Session storage (journals, artifacts, job registry) and project

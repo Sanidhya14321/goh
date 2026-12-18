@@ -379,10 +379,13 @@ const (
 	// for the rest of a run once it has read web, search or MCP output
 	// (phase review S3).
 	ExperimentTaintedApprovals = "tainted-approvals"
+	// ExperimentRankedMap orders repo_map's files by PageRank over name
+	// references (phase review K3).
+	ExperimentRankedMap = "ranked-map"
 )
 
 // KnownExperiments lists the accepted experiment names.
-var KnownExperiments = []string{ExperimentSubmissionEvidence, ExperimentRecoverableCompression, ExperimentRetrievalExpansion, ExperimentTaskRecitation, ExperimentSectionedSummary, ExperimentIndependentReview, ExperimentTaintedApprovals}
+var KnownExperiments = []string{ExperimentSubmissionEvidence, ExperimentRecoverableCompression, ExperimentRetrievalExpansion, ExperimentTaskRecitation, ExperimentSectionedSummary, ExperimentIndependentReview, ExperimentTaintedApprovals, ExperimentRankedMap}
 
 // Experiment reports whether the named experiment is on.
 func (c Config) Experiment(name string) bool {

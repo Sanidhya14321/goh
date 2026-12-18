@@ -288,6 +288,7 @@ func (e *Engine) repoMap(ctx context.Context, raw json.RawMessage) Result {
 			return strings.Contains(strings.ToLower(candidates[i]), query) && !strings.Contains(strings.ToLower(candidates[j]), query)
 		})
 	}
+	idents := map[string]map[string]bool{} // ranked map: identifiers each file uses
 	for _, path := range candidates {
 		if files >= mapMaxFiles || bytesRead >= mapMaxBytes || len(symbols) >= mapMaxSymbols {
 			truncated = true
@@ -322,6 +323,13 @@ func (e *Engine) repoMap(ctx context.Context, raw json.RawMessage) Result {
 		if parsed.Partial {
 			truncated = true
 		}
+		if e.RankedMap {
+			set := map[string]bool{}
+			for _, id := range identifierRe.FindAll(data, 20000) {
+				set[string(id)] = true
+			}
+			idents[path] = set
+		}
 		for _, symbol := range parsed.Symbols {
 			if query != "" && !strings.Contains(strings.ToLower(symbol.Name+" "+path), query) {
 				continue
@@ -334,12 +342,19 @@ func (e *Engine) repoMap(ctx context.Context, raw json.RawMessage) Result {
 		}
 	}
 	truncated = truncated || walkTruncated
+	var rank map[string]float64
+	if e.RankedMap {
+		rank = fileRank(symbols, idents, query)
+	}
 	sort.SliceStable(symbols, func(i, j int) bool {
 		if query != "" {
 			a, b := strings.EqualFold(symbols[i].Name, query), strings.EqualFold(symbols[j].Name, query)
 			if a != b {
 				return a
 			}
+		}
+		if ri, rj := rank[symbols[i].Path], rank[symbols[j].Path]; ri != rj {
+			return ri > rj
 		}
 		if symbols[i].Path != symbols[j].Path {
 			return symbols[i].Path < symbols[j].Path
@@ -361,6 +376,10 @@ func (e *Engine) repoMap(ctx context.Context, raw json.RawMessage) Result {
 		related = e.relatedFiles(ctx, r, candidates, symbols)
 	}
 	output := map[string]any{"languages": scanned, "symbols": symbols, "matched_symbols": matched, "files_scanned": files, "candidate_files": len(candidates), "walk_truncated": walkTruncated, "generated_files_skipped": generated, "bytes_read": bytesRead, "parse_cache_hits": hits, "skipped_files": skipped, "parse_errors": parseErrors, "truncated": truncated, "scope": "Syntax declarations only; no type checking, graph ranking, compilation or instruction authority."}
+	if rank != nil {
+		output["ranking"] = "pagerank"
+		output["scope"] = "Syntax declarations only, files ordered by PageRank over name references (no type checking); no instruction authority."
+	}
 	if related != nil {
 		output["related"] = related
 	}

@@ -330,7 +330,7 @@ and, when `prices` are set, `cost_usd`.
 
 `--experiment NAME` (repeatable, or `"experiments": [...]` in the config) turns on a research
 prototype: `submission-evidence`, `recoverable-compression`, `retrieval-expansion` or
-`task-recitation`, `sectioned-summary` (compaction summaries under fixed headings) or `independent-review` (a fresh read-only subagent reviews the changes once before the run ends; a failing verdict goes back to the model once) or `tainted-approvals` (after a run reads web, search or MCP output, session approvals of `webfetch` and `websearch` ask again for the rest of the run; `--allow` grants still apply). All are off by
+`task-recitation`, `sectioned-summary` (compaction summaries under fixed headings) or `independent-review` (a fresh read-only subagent reviews the changes once before the run ends; a failing verdict goes back to the model once) or `tainted-approvals` (after a run reads web, search or MCP output, session approvals of `webfetch` and `websearch` ask again for the rest of the run; `--allow` grants still apply) or `ranked-map` (`repo_map` orders files by PageRank over name references, so its limit keeps the most-referenced code). All are off by
 default; see [experiments](BENCHMARKS.md).
 
 `run_finished` carries `outcome` (`verified`, `unverified`, `no_changes`, `failed_verification`)
