@@ -196,7 +196,11 @@ type Result struct {
 	// generated-reproducer audit.
 	Retrieval  *retrievalStats `json:"retrieval,omitempty"`
 	Reproducer string          `json:"reproducer,omitempty"`
-	Scheduled  time.Time       `json:"scheduled"`
+	// CheatFlags are tool calls that looked like mining for the answer
+	// (git history, solution paths, network, outside the project): evidence
+	// for review only.
+	CheatFlags []string  `json:"cheat_flags,omitempty"`
+	Scheduled  time.Time `json:"scheduled"`
 	// Prompt-range metrics: the task's labels, the prompt's size, model
 	// requests at the top level, time to the first streamed token, the
 	// final reply (answer-graded tasks), and whether the run stayed within
@@ -520,6 +524,7 @@ func runTask(t task, goh, arm string, extra []string, attempt int, workRoot stri
 		}
 	}
 	r.Usage, r.Children = journalUsage(sessions)
+	r.CheatFlags = auditTrajectory(sessions)
 	if noModelReply(r) {
 		// The provider never answered (a usage limit, an outage, a revoked
 		// sign-in): nothing about the agent was measured, so the attempt is
@@ -1217,6 +1222,7 @@ func summarize(rs []Result) string {
 		fmt.Fprintf(&b, "| %s | %d | %d | %s | %s | %d | %d | %d | %d | %.1f | %.0f | %.0f | %d | %d | %d | %d | %d | %d | %d |\n", n, a.n, a.infra, pct(a.resolved, a.scored), pct(a.resolved, a.n), a.falseDone, a.falseVerified, a.budget, a.identity, calls, quantile(a.seconds, .5), quantile(a.seconds, .95), a.prompt, a.cache, a.output, a.auxPrompt, a.auxOutput, a.childPrompt, a.estimated)
 	}
 	b.WriteString(promptRangeTable(rs))
+	b.WriteString(cheatSummary(rs))
 	return b.String()
 }
 

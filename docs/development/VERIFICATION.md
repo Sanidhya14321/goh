@@ -430,6 +430,7 @@ Local, macOS ARM64, Go 1.27.4: `gofmt`, `go vet`, `go test -race ./...`, Linux a
 - P1-1 `TestRunOutputSchema` (conforming, non-JSON, wrong type). End to end with `bin/goh` and `scripted-model`: `{"answer": 42}` exits 0 with `structured_output`; `forty-two` exits 7 with `invalid_output: invalid JSON`.
 - P4-3 `TestSectionedSummaryExperiment`: the summary request has the headings only when the experiment is on.
 - P3-3/P3-4 `TestBoundedResults`: the oversized fixture result names `artifact_id`, and the saved text is complete (over 64 KB) and plain; `TestElicitation*` now match the plain text.
+- P9-2 `TestAuditTrajectoryFlags`: `git log -p --all`, `../solution/…` and `webfetch` are flagged; `git status && git diff && go test`, non-start records and file-write content are not. Impossible canary tasks (P9-6) are not added yet.
 
 ## RC180 goh upgrade and first release
 
