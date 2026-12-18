@@ -375,10 +375,14 @@ const (
 	// changes once before a run that changed files ends; a failing verdict
 	// goes back to the model once (phase review P2-L1).
 	ExperimentIndependentReview = "independent-review"
+	// ExperimentTaintedApprovals pauses session approvals of the web tools
+	// for the rest of a run once it has read web, search or MCP output
+	// (phase review S3).
+	ExperimentTaintedApprovals = "tainted-approvals"
 )
 
 // KnownExperiments lists the accepted experiment names.
-var KnownExperiments = []string{ExperimentSubmissionEvidence, ExperimentRecoverableCompression, ExperimentRetrievalExpansion, ExperimentTaskRecitation, ExperimentSectionedSummary, ExperimentIndependentReview}
+var KnownExperiments = []string{ExperimentSubmissionEvidence, ExperimentRecoverableCompression, ExperimentRetrievalExpansion, ExperimentTaskRecitation, ExperimentSectionedSummary, ExperimentIndependentReview, ExperimentTaintedApprovals}
 
 // Experiment reports whether the named experiment is on.
 func (c Config) Experiment(name string) bool {

@@ -64,7 +64,7 @@ func (a *Agent) resetOutcome(fingerprint bool) {
 	a.repairsUsed, a.verifyFailed, a.completionChecked, a.wroteTestDouble = 0, false, false, false
 	a.recited = false
 	a.narrowTestPassed, a.fullTestPassed = false, false
-	a.evidence, a.failedChecks, a.changedPaths, a.reviewed = nil, nil, nil, false
+	a.evidence, a.failedChecks, a.changedPaths, a.reviewed, a.tainted = nil, nil, nil, false, false
 	a.runCommands, a.evidenceSubmitted, a.evidenceRevision = nil, false, ""
 	a.fingerprint, a.noFingerprint, a.pendingFingerprint = "", true, nil
 	if a.Tools != nil && fingerprint {
