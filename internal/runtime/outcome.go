@@ -49,6 +49,10 @@ type Evidence struct {
 	// (configured checks only).
 	RepairAttempt int    `json:"repair_attempt,omitempty"`
 	ArtifactID    string `json:"artifact_id,omitempty"`
+	// FailedBefore: this same command failed earlier in the run, before the
+	// change it now passes on (fail-to-pass, the strongest evidence a fix
+	// works; Agentless, SWT-Bench).
+	FailedBefore bool `json:"failed_before,omitempty"`
 }
 
 // resetOutcome clears the per-operation verification state. Every Run,
@@ -59,7 +63,7 @@ func (a *Agent) resetOutcome(fingerprint bool) {
 	a.repairsUsed, a.verifyFailed, a.completionChecked, a.wroteTestDouble = 0, false, false, false
 	a.recited = false
 	a.narrowTestPassed, a.fullTestPassed = false, false
-	a.evidence = nil
+	a.evidence, a.failedChecks = nil, nil
 	a.runCommands, a.evidenceSubmitted, a.evidenceRevision = nil, false, ""
 	a.fingerprint, a.noFingerprint, a.pendingFingerprint = "", true, nil
 	if a.Tools != nil && fingerprint {
@@ -147,14 +151,26 @@ func (a *Agent) trackOutcome(c core.Call, r tools.Result) {
 		}
 		// gofmt -w x.go && go test ./...: the check ran after the changes.
 	}
-	if c.Function.Name != "shell" || r.Error {
+	if c.Function.Name != "shell" {
 		return
 	}
 	var out struct {
 		ExitCode *int   `json:"exit_code"`
 		Output   string `json:"output"`
 	}
-	if !(a.changedFiles || a.changeUnknown) || json.Unmarshal([]byte(r.Content), &out) != nil || out.ExitCode == nil || *out.ExitCode != 0 {
+	if json.Unmarshal([]byte(r.Content), &out) != nil || out.ExitCode == nil {
+		return
+	}
+	if r.Error || *out.ExitCode != 0 {
+		if *out.ExitCode != 0 && checkKind(args.Command) != "" && checkStatusAttributable(args.Command) {
+			if a.failedChecks == nil {
+				a.failedChecks = map[string]bool{}
+			}
+			a.failedChecks[strings.TrimSpace(args.Command)] = true
+		}
+		return
+	}
+	if !(a.changedFiles || a.changeUnknown) {
 		return
 	}
 	kind := checkKind(args.Command)
@@ -181,7 +197,7 @@ func (a *Agent) trackOutcome(c core.Call, r tools.Result) {
 		}
 	}
 	code := 0
-	a.evidence = &Evidence{Source: "shell", Command: truncateRunes(args.Command, 500), Kind: kind, Scope: scope, Passed: true, ExitCode: &code, Revision: a.fingerprint}
+	a.evidence = &Evidence{Source: "shell", Command: truncateRunes(args.Command, 500), Kind: kind, Scope: scope, Passed: true, ExitCode: &code, Revision: a.fingerprint, FailedBefore: a.failedChecks[strings.TrimSpace(args.Command)]}
 }
 
 // noticeUntrackedChanges compares the project with the state after the last

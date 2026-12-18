@@ -176,6 +176,14 @@ func TestBoundedResults(t *testing.T) {
 	if result.Error || len(result.Content) > maxResult || !strings.Contains(result.Content, "completed_output_truncated") || !strings.Contains(result.Content, "Do not repeat") {
 		t.Fatalf("oversized result: %d %v %.200s", len(result.Content), result.Error, result.Content)
 	}
+	// Phase review P3-3/P3-4: with an artifact store the whole output is
+	// kept, as plain text rather than the SDK's JSON, and named for paging.
+	var saved string
+	m.SaveArtifact = func(text string) (string, error) { saved = text; return "mcp-1.log", nil }
+	result = m.Execute(context.Background(), "mcp__fixture__large", json.RawMessage(`{}`))
+	if !strings.Contains(result.Content, `"artifact_id":"mcp-1.log"`) || !strings.Contains(result.Content, "read_artifact") || len(saved) <= maxResult || strings.HasPrefix(saved, "{") {
+		t.Fatalf("artifact: %.300s (saved %d bytes, %.40q)", result.Content, len(saved), saved)
+	}
 }
 
 func TestFailedServerDoesNotRemoveHealthyServer(t *testing.T) {

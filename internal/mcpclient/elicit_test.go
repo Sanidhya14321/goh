@@ -67,7 +67,7 @@ func TestElicitationAsksTheUser(t *testing.T) {
 		!strings.Contains(asked.Questions[3].Question, "optional") || strings.Contains(asked.Questions[1].Question, "optional") {
 		t.Fatalf("questions %+v", asked)
 	}
-	want := `\"action\":\"accept\",\"content\":{\"confirm\":true,\"env\":\"prod\",\"regions\":[\"eu\",\"us\"],\"replicas\":3}`
+	want := `"action":"accept","content":{"confirm":true,"env":"prod","regions":["eu","us"],"replicas":3}`
 	if !strings.Contains(out, want) {
 		t.Fatalf("result %s", out)
 	}
@@ -77,14 +77,14 @@ func TestElicitationDeclined(t *testing.T) {
 	out := callDeploy(t, func(context.Context, core.QuestionRequest) (core.QuestionReply, error) {
 		return core.QuestionReply{}, errors.New("dismissed")
 	})
-	if !strings.Contains(out, `\"action\":\"decline\"`) {
+	if !strings.Contains(out, `"action":"decline"`) {
 		t.Fatal(out)
 	}
 	// A wrong type is declined rather than sent.
 	out = callDeploy(t, func(context.Context, core.QuestionRequest) (core.QuestionReply, error) {
 		return core.QuestionReply{Answers: [][]string{{"Yes"}, {"Production"}, {"three"}, {}, {}}}, nil
 	})
-	if !strings.Contains(out, `\"action\":\"decline\"`) {
+	if !strings.Contains(out, `"action":"decline"`) {
 		t.Fatal(out)
 	}
 	// Nobody to ask: elicitation is not offered at all.

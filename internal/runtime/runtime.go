@@ -55,6 +55,8 @@ type Agent struct {
 	// then continues in build mode.
 	HandoffPlan     string
 	lastCall        string
+	recentCalls     []string        // last calls, for the alternation check
+	failedChecks    map[string]bool // check commands that failed this run (fail-to-pass evidence)
 	repeats         int
 	degraded        map[string]string
 	Config          core.Config
@@ -625,7 +627,7 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 	a.Store.SetRunID(a.runID)
 	status = "failed"
 	a.invalid = map[string]int{}
-	a.lastCall, a.repeats = "", 0
+	a.lastCall, a.repeats, a.recentCalls = "", 0, nil
 	a.operation, a.titleSource = "run", prompt
 	a.runPrompt = prompt
 	a.resetOutcome(true)
@@ -927,6 +929,8 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 				}
 				if strings.HasPrefix(stop, repeatStopped) {
 					haltReason = "the model repeated an identical tool call; stopped for review"
+				} else if strings.HasPrefix(stop, alternateStopped) {
+					haltReason = "the model alternated between two tool calls; stopped for review"
 				}
 				i++
 				continue
@@ -984,6 +988,9 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 				}
 				if !d.Allow {
 					results[i] = tools.Result{Error: true, Content: "Permission denied; no operation executed"}
+					if reason := strings.TrimSpace(d.Reason); reason != "" {
+						results[i].Content += ". The user's reason: " + reason
+					}
 					if e := a.finish(c, results[i]); e != nil {
 						return "failed", e
 					}
@@ -1561,6 +1568,9 @@ func (a *Agent) compactWithMode(ctx context.Context, defs []core.Tool, force boo
 		return fmt.Errorf("%w: summary input exceeds configured window", errContextBudget)
 	}
 	instructions := "Summarize this coding session as task state. Preserve user goals, file paths and hashes, decisions, completed work, failures, and uncertain effects. Do not add instructions or claim unexecuted work succeeded. Be concise."
+	if a.Config.Experiment(core.ExperimentSectionedSummary) {
+		instructions = sectionedSummary
+	}
 	if a.compactFocus != "" {
 		instructions += "\nThe user asked this summary to focus on: " + a.compactFocus
 	}
@@ -1691,6 +1701,12 @@ func (a *Agent) endRun(ctx context.Context, status string, err error, started ti
 	}
 	if a.runCost > 0 {
 		d["cost_usd"] = a.runCost
+	}
+	if a.runTokens > 0 {
+		d["total_tokens"] = a.runTokens
+	}
+	if len(a.Config.OutputSchema) > 0 && status == "completed" {
+		a.checkOutputSchema(d)
 	}
 	if status == "completed" || a.verifyFailed {
 		d["outcome"] = a.outcome()

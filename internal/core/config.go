@@ -182,6 +182,9 @@ type Config struct {
 	// Verify runs a check after a run that changed files, with bounded
 	// automatic repair attempts when it fails.
 	Verify *VerifyConfig `json:"verify,omitempty"`
+	// OutputSchema (goh run --output-schema) is a JSON Schema the final
+	// reply must satisfy; run_finished then carries structured_output.
+	OutputSchema json.RawMessage `json:"-"`
 	// CompletionCheck (default on) reminds the model once per run to check
 	// its file changes before finishing when nothing has checked them.
 	CompletionCheck *bool `json:"completion_check,omitempty"`
@@ -364,10 +367,14 @@ const (
 	// ExperimentTaskRecitation quotes the run's task back once before a
 	// long run finishes, to check each explicit requirement.
 	ExperimentTaskRecitation = "task-recitation"
+	// ExperimentSectionedSummary asks compaction summaries for fixed
+	// sections (goal, files, decisions, verified results, open failures,
+	// next step) instead of free form (phase review P4-3).
+	ExperimentSectionedSummary = "sectioned-summary"
 )
 
 // KnownExperiments lists the accepted experiment names.
-var KnownExperiments = []string{ExperimentSubmissionEvidence, ExperimentRecoverableCompression, ExperimentRetrievalExpansion, ExperimentTaskRecitation}
+var KnownExperiments = []string{ExperimentSubmissionEvidence, ExperimentRecoverableCompression, ExperimentRetrievalExpansion, ExperimentTaskRecitation, ExperimentSectionedSummary}
 
 // Experiment reports whether the named experiment is on.
 func (c Config) Experiment(name string) bool {

@@ -322,11 +322,15 @@ goh doctor
 Exit codes: `0` completed, `1` error, `3` needs permission, `4` needs input, `5` budget exhausted,
 `6` the configured `verify.command` still failed after the allowed repair attempts (the run
 completed; text mode prints `Verification failed: …`, JSON has `outcome: failed_verification`),
-`130` cancelled.
+`7` the final reply does not satisfy `--output-schema`, `130` cancelled.
+
+`--output-schema FILE` (JSON Schema) checks the final reply: `run_finished` then carries the parsed
+`structured_output`, or `output_error` with exit code `7`. `run_finished` also carries `total_tokens`
+and, when `prices` are set, `cost_usd`.
 
 `--experiment NAME` (repeatable, or `"experiments": [...]` in the config) turns on a research
 prototype: `submission-evidence`, `recoverable-compression`, `retrieval-expansion` or
-`task-recitation`. All are off by
+`task-recitation` or `sectioned-summary` (compaction summaries under fixed headings). All are off by
 default; see [experiments](BENCHMARKS.md).
 
 `run_finished` carries `outcome` (`verified`, `unverified`, `no_changes`, `failed_verification`)

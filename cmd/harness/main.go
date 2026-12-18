@@ -24,6 +24,7 @@ import (
 	"github.com/Sanidhya14321/goh/internal/mcpclient"
 	agent "github.com/Sanidhya14321/goh/internal/runtime"
 	"github.com/Sanidhya14321/goh/internal/session"
+	"github.com/Sanidhya14321/goh/internal/structured"
 	"github.com/Sanidhya14321/goh/internal/tools"
 	"github.com/Sanidhya14321/goh/internal/tui"
 )
@@ -137,6 +138,10 @@ func (e *exitError) Error() string { return e.status }
 // exitFailedVerification is the exit code of a headless run whose configured
 // verify command still failed after the allowed repair attempts.
 const exitFailedVerification = 6
+
+// exitInvalidOutput is the exit code of a run whose final reply does not
+// satisfy --output-schema.
+const exitInvalidOutput = 7
 
 // verificationFailureText describes a failed configured check from a
 // run_finished record, or returns "" when the check did not fail.
@@ -321,6 +326,7 @@ func runCommand(args []string, skipChooser bool, notice, draft string) error {
 	output := f.Int("output-budget", 0, "response token reserve")
 	effort := f.String("reasoning-effort", "", "OpenAI: none|minimal|low|medium|high|xhigh; Anthropic: low|medium|high|xhigh|max; off disables")
 	verifyCmd := f.String("verify", "", "run: check command after file changes, with bounded repair (overrides config)")
+	outputSchema := f.String("output-schema", "", "run: JSON Schema file the final reply must satisfy; run_finished carries structured_output, exit 7 if it does not conform")
 	maxToolCalls := f.Int("max-tool-calls", 0, "run: stop after this many tool calls, child tasks included")
 	maxRunSeconds := f.Int("max-run-seconds", 0, "run: stop after this many seconds, child tasks included")
 	sandboxContainer := f.String("sandbox-container", "", "run: run shell commands inside this running Docker container (project mounted at the same path)")
@@ -472,6 +478,16 @@ func runCommand(args []string, skipChooser bool, notice, draft string) error {
 			c.Agent = *agentName
 		}
 	})
+	if *outputSchema != "" {
+		raw, err := os.ReadFile(*outputSchema)
+		if err != nil {
+			return err
+		}
+		if _, err := structured.Compile(raw); err != nil {
+			return fmt.Errorf("--output-schema: %w", err)
+		}
+		c.OutputSchema = raw
+	}
 	if dir, err := filepath.Abs(*project); err == nil {
 		c, _ = c.WithProjectAgents(dir)
 	}
@@ -691,7 +707,7 @@ func runCommand(args []string, skipChooser bool, notice, draft string) error {
 		a.SetSessionAccess(accessLevel)
 	}
 	a.ExternalFactory = func() agent.External {
-		return mcpclient.ForAgent(mcpclient.New(c.MCP, store.Project, a.Permission), a.Ask != nil, a.AskForIntegration)
+		return mcpclient.ForAgent(mcpclient.WithArtifacts(mcpclient.New(c.MCP, store.Project, a.Permission), a.Tools.SaveArtifact), a.Ask != nil, a.AskForIntegration)
 	}
 	if command == "chat" {
 		tui.Version = version
@@ -818,6 +834,9 @@ func runCommand(args []string, skipChooser bool, notice, draft string) error {
 	}
 	if emitErr != nil {
 		return emitErr
+	}
+	if e == nil && finished != nil && finished["output_error"] != nil {
+		return &exitError{code: exitInvalidOutput, status: fmt.Sprintf("invalid_output: %v", finished["output_error"])}
 	}
 	if e == nil && finished != nil && finished["outcome"] == agent.OutcomeFailedVerification {
 		// The run ended normally but the configured check still fails after

@@ -273,3 +273,30 @@ func writeStubGo(t *testing.T, root string) {
 		t.Fatal(err)
 	}
 }
+
+// Phase review P2-L2: a check that failed before the change and passed after
+// it is recorded as fail-to-pass evidence; one that only passed is not.
+func TestEvidenceRecordsFailToPass(t *testing.T) {
+	testutil.RequireUnixShell(t)
+	check := toolCall("t", "shell", map[string]any{"command": "test -f new.txt"})
+	create := toolCall("c", "create_file", map[string]any{"path": "new.txt", "content": "x\n"})
+	for name, tc := range map[string]struct {
+		calls [][]core.Call
+		want  bool
+	}{"fail then pass": {[][]core.Call{{check}, {create}, {check}}, true}, "pass only": {[][]core.Call{{create}, {check}}, false}} {
+		a, _ := testAgent(t)
+		a.Grants["create_file"], a.Grants["shell"] = true, true
+		turn := 0
+		a.Provider = modelFunc(func(context.Context, []core.Message, []core.Tool, func(string)) (core.Reply, error) {
+			if turn < len(tc.calls) {
+				turn++
+				return answer(tc.calls[turn-1]...), nil
+			}
+			return answer(), nil
+		})
+		a.Run(context.Background(), "go")
+		if a.evidence == nil || a.evidence.FailedBefore != tc.want {
+			t.Fatalf("%s: evidence %+v", name, a.evidence)
+		}
+	}
+}

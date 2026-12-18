@@ -109,6 +109,9 @@ type Decision struct {
 	// ConfineReadOnly, with Confine, runs the command with no writable
 	// project folder: it was allowed only because it reads.
 	ConfineReadOnly bool
+	// Reason is the user's explanation for a denial, passed to the model
+	// with the refused call's result so it can change course.
+	Reason string
 }
 
 // IntegrationFailure names one optional integration that could not start.
