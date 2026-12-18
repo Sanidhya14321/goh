@@ -436,6 +436,7 @@ Local, macOS ARM64, Go 1.27.4: `gofmt`, `go vet`, `go test -race ./...`, Linux a
 - S3 `TestUntrustedInputSuspendsEgressSessionGrants`: one ask covers repeat `websearch` calls until MCP output is read, then it asks again; a file read does not taint the run.
 - P6-6 `TestEscalationRoleAfterAFailedCheck`: the base model's fix fails `verify`, and the next two turns use the `strong` profile, whose fix passes (outcome `verified`). Without the role, nothing changes (the existing verify tests still pass).
 - K3 `TestRankedRepoMapKeepsReferencedCode`: with `limit: 2` the ranked map returns `Helper` and `Format` (used by three files) and drops `Unused`; the unranked order is unchanged.
+- K4 `TestRankedOverviewForLargeProjects`: an 81-file project gets the overview with `shared.go: Shared` (used by every file) first; without the experiment it gets no message.
 
 ## RC180 goh upgrade and first release
 

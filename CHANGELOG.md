@@ -33,6 +33,7 @@ Each entry lists user-visible changes; evidence for each is in
 - New experiment `tainted-approvals`: once a run has read web, search or MCP output, session approvals of `webfetch` and `websearch` stop applying for the rest of that run. An injected instruction then cannot use an earlier approval to send data out unseen. `--allow` grants still apply.
 - `model_roles.escalation` names a stronger profile. After a run's first failure signal (a failed configured check, or a failing independent review), its remaining turns use that profile, and a `model_escalated` record says why.
 - New experiment `ranked-map`: `repo_map` orders files by a personalized PageRank over which files use names that other files declare (restarting at query-matching paths), so its limit keeps the most-referenced code. Standard library only.
+- `ranked-map` also covers projects too large for the session-start file list: they get the top of the ranked repo map (one line per file, within the same byte budget) instead of nothing.
 
 **Checks that count** (from the benchmark: 14 of 66 runs got a needless reminder)
 - A passing check chained after commands that changed files (`gofmt -w a.go && go test ./...`) now verifies
