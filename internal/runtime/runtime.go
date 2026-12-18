@@ -55,7 +55,8 @@ type Agent struct {
 	// then continues in build mode.
 	HandoffPlan     string
 	lastCall        string
-	recentCalls     []string // last calls, for the alternation check
+	recentCalls     []string        // last calls, for the alternation check
+	failedChecks    map[string]bool // check commands that failed this run (fail-to-pass evidence)
 	repeats         int
 	degraded        map[string]string
 	Config          core.Config

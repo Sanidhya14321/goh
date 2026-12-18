@@ -28,6 +28,7 @@ Each entry lists user-visible changes; evidence for each is in
 - New experiment `sectioned-summary`: compaction summaries use fixed headings (goal and constraints, files changed with hashes, decisions, verified results, open failures, next step). It is off by default until the small-window arm A/B test shows it helps.
 - MCP results that are only text reach the model as that text, not the SDK's JSON wrapping. An oversized MCP result is saved whole as a session artifact that `read_artifact` can page through, instead of keeping only a 4 KB head.
 - goh-bench audits each attempt's tool calls for answer-mining: git history probes, solution or hidden paths, and network fetches. Hits are recorded as `cheat_flags` on the result and counted in `summary.md`, as evidence for review that never changes a score.
+- A run's check record (`verification_detail.evidence`) adds `failed_before: true` when the same check command failed earlier in the run and passed after the change: fail-to-pass evidence.
 
 **Checks that count** (from the benchmark: 14 of 66 runs got a needless reminder)
 - A passing check chained after commands that changed files (`gofmt -w a.go && go test ./...`) now verifies
