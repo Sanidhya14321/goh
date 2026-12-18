@@ -131,7 +131,7 @@ type Agent struct {
 	sessionLevel core.AccessLevel
 	// projectGuidance is AGENTS.md/CLAUDE.md text from the repository.
 	projectGuidance string
-	projectListing  string // a small project's files at session start
+	projectListing  string // the session-start project message: a small project's files, or (ranked-map) a large one's ranked overview
 	// toolCalls, repairsUsed and verifyFailed are per-run counters.
 	toolCalls, repairsUsed int
 	// runTokens counts model tokens (input+output) used by this run;
@@ -270,7 +270,11 @@ func New(c core.Config, s *session.Store) (*Agent, error) {
 	}
 
 	// A small project's files, so a task need not start with list_files.
-	a.projectListing = smallProjectListing(t)
+	if listing := smallProjectListing(t); listing != "" {
+		a.projectListing = projectListingPrefix + listing
+	} else if c.Experiment(core.ExperimentRankedMap) {
+		a.projectListing = rankedOverview(t)
+	}
 
 	trustedSystem := a.History[0]
 	for _, r := range s.Records() {
@@ -2014,6 +2018,40 @@ const (
 
 // smallProjectListing is the project's file list, one path per line, when it
 // is small enough to send with every request; otherwise "".
+// rankedOverview lists the top of the ranked repo map, one line per file, in
+// the listing's byte budget; empty when repo_map finds nothing.
+func rankedOverview(t interface {
+	Execute(context.Context, string, json.RawMessage) tools.Result
+}) string {
+	r := t.Execute(context.Background(), "repo_map", json.RawMessage(`{"limit":200}`))
+	if r.Error {
+		return ""
+	}
+	var out struct {
+		Symbols []struct {
+			Path string `json:"path"`
+			Name string `json:"name"`
+		} `json:"symbols"`
+	}
+	if json.Unmarshal([]byte(r.Content), &out) != nil || len(out.Symbols) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString(rankedOverviewPrefix)
+	for i := 0; i < len(out.Symbols); {
+		path, names := out.Symbols[i].Path, []string{}
+		for ; i < len(out.Symbols) && out.Symbols[i].Path == path; i++ {
+			names = append(names, out.Symbols[i].Name)
+		}
+		line := path + ": " + strings.Join(names, ", ") + "\n"
+		if b.Len()+len(line) > listingMaxBytes {
+			break
+		}
+		b.WriteString(line)
+	}
+	return b.String()
+}
+
 func smallProjectListing(t interface {
 	Execute(context.Context, string, json.RawMessage) tools.Result
 }) string {
