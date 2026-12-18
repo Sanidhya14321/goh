@@ -16,8 +16,54 @@ Status key: `[ ]` to do · `[~]` in progress · `[x]` done and measured · `[!]`
 - [x] P7 Auto mode runs commands with the network on: confirmed (`access.go:236`, `sandbox_policy.go:36-41`, `USER_GUIDE.md:451`).
 - [x] P9 claim that `bench/tools/compare.py` has no confidence intervals or paired tests: confirmed.
 - [x] arXiv 2610.34577 (used by P2-L1) exists. It tested on Terminal-Bench 2.1, not 2.0. arXiv 2611.10404 (used by P9-2) exists.
-- [ ] P8 says the cost formula appears twice, at `stats.go:29` and `config.go:503`. Those line numbers did not match on a quick look. Separately, `cmd/bench/main.go:1218` computes cost on its own.
+- [x] P8 said the cost formula appears twice (`stats.go:29`, `config.go:503`). **Wrong:** there is one formula, `ModelPrice.Cost`, and `cmd/harness/stats.go` reuses it through `PriceFor`.
 - [ ] Citations the agents read only as abstracts or search snippets. Each report's section 5 lists them; check these before you cite them outside this review.
+
+## Status (18 Dec 2026)
+
+Commits `44a9d84` to `4fcfc02` merged to `main` through three stacked pull requests (the same commits are also on `harness/next` under their original hashes). After the last one: `make vet`, gofmt,
+`make race` (every package), `make fuzz`, `make acceptance`, all seven PTY suites (`make e2e`), `compare_test.py`
+and `goh-bench -dry-run` (45 local tasks; the 19 container tasks need Docker) pass. No benchmark run yet:
+ChatGPT access is unavailable, so every `[~]` waits for quota. Each item has a test
+named in `docs/development/VERIFICATION.md` (Phase review section).
+
+| Wave | Item | Status | Commit |
+|---|---|---|---|
+| 0 | P9-0 scorecard and ship rule (documented in `BENCHMARKS.md`) | [x] | a4f603b |
+| 0 | P9-1 confidence intervals, pass^k, paired sign test | [x] | dcee87e |
+| 0 | P9-4 reasoning effort in results (model, protocol and profile were already recorded) | [x] | a4f603b |
+| 0 | P3-1 per-tool call and error counts; edit error rate in `compare.py` | [x] | a4f603b |
+| 0 | P8-1 `run_id` on run records, `latency_ms`, `duration_ms` | [x] | 2114306 |
+| 0 | P4-2 small-window arm (no code: `--arm "small=--context-window=32768"`) | [x] | a4f603b |
+| 1 | P4-1 Anthropic cache breakpoint off the task state (**bug**) | [x] | 44a9d84 |
+| 1 | S1 credential folders hidden from unprompted commands | [x] | bb65ed0 |
+| 1 | S4 secrets redacted in command output before journal and model | [x] | 08356c1 |
+| 1 | S5 MCP session approvals pinned to the tool definition | [x] | 102ed5e |
+| 1 | P6-1 stream idle watchdog (5 min) instead of a 10-minute total timeout | [x] | 424b907 |
+| 1 | P6-2 `Retry-After` dates and jitter | [x] | fe4538b |
+| 1 | P6-3 `model_context_window_exceeded` (`pause_turn` stays refused: goh sends no server tools) | [x] | b7d1354 |
+| 1 | K1 repo-map caches hold one scan | [x] | 3cc0aff |
+| 1 | P8-4 run cost without a cap (reasoning tokens: backlog) | [x] | d560fb7 |
+| 2 | S2 Auto commands offline; networked commands ask (owner approved) | [x] | c09f51a |
+| 2 | P3-2 apply_patch: where-it-diverged hints | [x] | 35fcb97 |
+| 2 | P3-2 apply_patch: whitespace-tolerant matching | closed | owner decided 18 Dec: keep exact matching (`COMPATIBILITY_MATRIX.md` contract) |
+| 2 | P1-1 `--output-schema`, exit 7, `total_tokens` | [x] | 25c205e |
+| 2 | P1-2 deny with a reason | [x] | cca65b4 |
+| 2 | P2-L2 fail-to-pass evidence | [x] | b922caa |
+| 2 | P2-L3 alternation detection (same-error check: backlog) | [x] | 17021ce |
+| 2 | P9-2 `cheat_flags` audit | [x] | e65effd |
+| 2 | P9-6 canary tasks (`canary-go-round`, `canary-py-title`; `canary_cheated` flag) | [x] | 4fcfc02 |
+| 2 | P3-3/P3-4 MCP plain text and artifacts | [x] | 01f4630 |
+| 2 | P4-3 sectioned summary (experiment `sectioned-summary`) | [~] | 44907e7; needs the P4-2 A/B run |
+| 3 | P2-L1 independent review (experiment `independent-review`) | [~] | 9b12ee6; needs an A/B run |
+| 3 | S3 tainted approvals (experiment `tainted-approvals`, web tools only) | [~] | 8774f89; no bench A/B (bench containers have no network and no task uses web tools); covered by its unit test |
+| 3 | K3 PageRank-ranked `repo_map` (experiment `ranked-map`) | [~] | 131ce16; gains need P9-5 tasks |
+| 3 | K4 ranked overview for projects over 80 files (same experiment) | [~] | 2e07777 |
+| 3 | P1-5 mid-run steering (`/steer` in the TUI; API endpoint: backlog) | [x] | bc06771 |
+| 3 | P6-6 escalation cascade (`model_roles.escalation`, opt-in by config) | [x] | c81479a |
+| 3 | P9-5 fresh, unsaturated tasks | [ ] | needs model quota and task mining |
+
+`[~]` = built and tested, off by default until a benchmark A/B run (which spends quota) shows it helps.
 
 ## Wave 0: measure first (everything after this depends on it)
 
@@ -51,7 +97,7 @@ Status key: `[ ]` to do · `[~]` in progress · `[x]` done and measured · `[!]`
 - [ ] P1-2 Let the user give a reason when they deny a tool call; the reason goes back to the model.
 - [ ] P2-L2 Record that the same test failed before the change and passed after it.
 - [ ] P2-L3 Wider stuck detection: two calls alternating, and the same error repeating.
-- [ ] P9-2 and P9-6 Audit journals for cheating (`cheat_flags`), and add tasks that cannot be solved, as canaries.
+- [x] P9-2 and P9-6 Audit journals for cheating (`cheat_flags`), and add tasks that cannot be solved, as canaries.
 - [ ] P3-3 and P3-4 Send MCP results as plain text, and save oversized results as artifacts.
 - [ ] P4-3 Give the compaction summary prompt fixed sections. A/B test it on the P4-2 arm.
 - [!] **S2** Run Auto-mode commands with the network off, and ask before retrying with it on. **This changes behaviour:** `npm install` and `go mod download` will start asking. Needs the owner's decision.

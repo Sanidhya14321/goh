@@ -57,6 +57,15 @@ type Agent struct {
 	lastCall        string
 	recentCalls     []string        // last calls, for the alternation check
 	failedChecks    map[string]bool // check commands that failed this run (fail-to-pass evidence)
+	changedPaths    []string        // files the edit tools changed this run (independent review)
+	reviewed        bool            // the independent review ran this run
+	tainted         bool            // this run read outside content (web, search, MCP): egress session grants pause
+	sessionGranted  map[string]bool // grants made by session approval (as opposed to --allow)
+	steerMu         sync.Mutex
+	steering        []string // messages sent into the active run, delivered before its next request
+	steerOpen       bool     // a run is accepting steering
+	escalatedModel  Model    // model_roles.escalation, once a failure signal moved this run to it
+	escalatedConfig core.Config
 	repeats         int
 	degraded        map[string]string
 	Config          core.Config
@@ -125,7 +134,7 @@ type Agent struct {
 	sessionLevel core.AccessLevel
 	// projectGuidance is AGENTS.md/CLAUDE.md text from the repository.
 	projectGuidance string
-	projectListing  string // a small project's files at session start
+	projectListing  string // the session-start project message: a small project's files, or (ranked-map) a large one's ranked overview
 	// toolCalls, repairsUsed and verifyFailed are per-run counters.
 	toolCalls, repairsUsed int
 	// runTokens counts model tokens (input+output) used by this run;
@@ -199,6 +208,7 @@ func New(c core.Config, s *session.Store) (*Agent, error) {
 	t.AllowGeneratedEdits = c.AllowGeneratedEdits
 	t.LineEdits = c.LineEdits
 	t.RelatedExpansion = c.Experiment(core.ExperimentRetrievalExpansion)
+	t.RankedMap = c.Experiment(core.ExperimentRankedMap)
 	t.Sandbox = sandboxPolicy(c, s.Project)
 	if c.SessionDir != "" {
 		// Session storage (journals, artifacts, job registry) and project
@@ -263,7 +273,11 @@ func New(c core.Config, s *session.Store) (*Agent, error) {
 	}
 
 	// A small project's files, so a task need not start with list_files.
-	a.projectListing = smallProjectListing(t)
+	if listing := smallProjectListing(t); listing != "" {
+		a.projectListing = projectListingPrefix + listing
+	} else if c.Experiment(core.ExperimentRankedMap) {
+		a.projectListing = rankedOverview(t)
+	}
 
 	trustedSystem := a.History[0]
 	for _, r := range s.Records() {
@@ -368,6 +382,12 @@ func (a *Agent) Permission(ctx context.Context, p core.Permission) (core.Decisio
 	// A plain-name grant is the operator's (--allow); session approvals of an
 	// MCP tool are stored under its pinned key.
 	granted := a.Grants[p.Tool] || a.Grants[grantKey] || (scope != "" && a.scopedGrants[scopedKey])
+	if a.tainted && a.egress(p.Tool) && (!a.Grants[p.Tool] || a.sessionGranted[p.Tool]) {
+		// Outside content read this run may carry injected instructions:
+		// session approvals of tools that send data out ask again
+		// (operator --allow grants still apply).
+		granted = false
+	}
 	d := core.Decision{Allow: granted && rule != "ask"}
 	var e error
 	if !d.Allow {
@@ -391,6 +411,10 @@ func (a *Agent) Permission(ctx context.Context, p core.Permission) (core.Decisio
 			a.scopedGrants[scopedKey] = true
 		} else {
 			a.Grants[grantKey] = true
+			if a.sessionGranted == nil {
+				a.sessionGranted = map[string]bool{}
+			}
+			a.sessionGranted[grantKey] = true // approved in this session, not by --allow
 		}
 	}
 	data := map[string]any{"tool": p.Tool, "allowed": d.Allow, "session": d.Session}
@@ -612,6 +636,8 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 	if a.Remote != nil {
 		return a.Remote(ctx, prompt)
 	}
+	a.openSteering(true)
+	defer a.openSteering(false)
 	a.phases = nil
 	if a.depth == 0 && phasesEnabled() {
 		a.phases = newRunPhases()
@@ -777,6 +803,9 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 				a.event("tools_changed", map[string]any{"tools": len(defs)})
 			}
 		}
+		if e := a.deliverSteering(); e != nil {
+			return "failed", e
+		}
 		if e := a.tokenBudgetErr(); e != nil {
 			// Checked before compaction too: a summary is a model call.
 			return "budget_exhausted", e
@@ -800,7 +829,11 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 			size, _ := requestBytes(history, defs)
 			a.phases.assembled(time.Since(assemblyStart).Milliseconds(), size)
 		}
-		reply, e := a.completeWithFailover(reasoningCtx, "turn", a.Provider, a.Config, history, defs, func(s string) { a.event("assistant_updated", map[string]any{"text": s}) })
+		turnModel, turnConfig := a.Provider, a.Config
+		if a.escalatedModel != nil {
+			turnModel, turnConfig = a.escalatedModel, a.escalatedConfig
+		}
+		reply, e := a.completeWithFailover(reasoningCtx, "turn", turnModel, turnConfig, history, defs, func(s string) { a.event("assistant_updated", map[string]any{"text": s}) })
 		if e != nil && a.servedBy == "" && a.adaptToRequestCap(e, history, defs) {
 			turn-- // nothing was generated; compact to the stated cap and resend
 			continue
@@ -857,6 +890,19 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 				a.event("completion_check", map[string]any{"reason": "task recited before finishing", "experiment": core.ExperimentTaskRecitation})
 				continue
 			}
+			if a.needsReview() {
+				a.reviewed = true
+				if problems := a.independentReview(ctx); problems != "" {
+					if e := a.commit(core.Message{Role: "user", Content: reviewHandback + problems, Automatic: true}); e != nil {
+						return "failed", e
+					}
+					a.event("completion_check", map[string]any{"reason": "independent review found problems", "experiment": core.ExperimentIndependentReview})
+					if e := a.escalate("independent review found problems"); e != nil {
+						return "failed", e
+					}
+					continue
+				}
+			}
 			verifyStart := time.Now()
 			retry, st, e := a.verifyAndMaybeRepair(ctx)
 			a.phases.finishStep("verification", time.Since(verifyStart).Milliseconds())
@@ -866,7 +912,13 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 				}
 				return st, e
 			} else if retry {
+				if e := a.escalate("configured check failed"); e != nil {
+					return "failed", e
+				}
 				continue // the failed check was handed back for one more attempt
+			}
+			if a.steeringPending() {
+				continue // a message steered in during the final reply gets an answer
 			}
 			return "completed", nil
 		}
@@ -1143,6 +1195,7 @@ func (a *Agent) start(c core.Call) error {
 }
 func (a *Agent) finish(c core.Call, r tools.Result) error {
 	a.trackOutcome(c, r)
+	a.noteUntrusted(c, r)
 	d := map[string]any{"id": c.ID, "result": r}
 	if began, ok := a.toolBegan.LoadAndDelete(c.ID); ok {
 		d["duration_ms"] = time.Since(began.(time.Time)).Milliseconds()
@@ -1976,6 +2029,40 @@ const (
 
 // smallProjectListing is the project's file list, one path per line, when it
 // is small enough to send with every request; otherwise "".
+// rankedOverview lists the top of the ranked repo map, one line per file, in
+// the listing's byte budget; empty when repo_map finds nothing.
+func rankedOverview(t interface {
+	Execute(context.Context, string, json.RawMessage) tools.Result
+}) string {
+	r := t.Execute(context.Background(), "repo_map", json.RawMessage(`{"limit":200}`))
+	if r.Error {
+		return ""
+	}
+	var out struct {
+		Symbols []struct {
+			Path string `json:"path"`
+			Name string `json:"name"`
+		} `json:"symbols"`
+	}
+	if json.Unmarshal([]byte(r.Content), &out) != nil || len(out.Symbols) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString(rankedOverviewPrefix)
+	for i := 0; i < len(out.Symbols); {
+		path, names := out.Symbols[i].Path, []string{}
+		for ; i < len(out.Symbols) && out.Symbols[i].Path == path; i++ {
+			names = append(names, out.Symbols[i].Name)
+		}
+		line := path + ": " + strings.Join(names, ", ") + "\n"
+		if b.Len()+len(line) > listingMaxBytes {
+			break
+		}
+		b.WriteString(line)
+	}
+	return b.String()
+}
+
 func smallProjectListing(t interface {
 	Execute(context.Context, string, json.RawMessage) tools.Result
 }) string {

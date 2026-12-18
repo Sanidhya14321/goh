@@ -58,8 +58,12 @@ type Engine struct {
 	// RelatedExpansion (the retrieval-expansion experiment) makes repo_map
 	// add, for query matches, the files that reference those symbols.
 	RelatedExpansion bool
-	refMu            sync.Mutex
-	refCache         map[string]refEntry
+	// RankedMap (the ranked-map experiment) orders repo_map's files by
+	// PageRank over who-references-whose-definitions, so its caps and limit
+	// drop the least-referenced code first.
+	RankedMap bool
+	refMu     sync.Mutex
+	refCache  map[string]refEntry
 	// DenyPath reports project-relative paths (slash-separated) that the
 	// user's file_rules deny. Denied files are not read, searched, listed or
 	// mapped, as well as not edited. fold asks for a comparison that ignores

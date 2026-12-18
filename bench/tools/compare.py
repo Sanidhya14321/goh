@@ -81,7 +81,8 @@ def stats(runs):
 def load(path):
     files = glob.glob(os.path.join(path, "results.jsonl")) or glob.glob(os.path.join(path, "*", "results.jsonl"))
     rows = [json.loads(line) for f in files for line in open(f) if line.strip()]
-    return [r for r in rows if r.get("scored")]
+    # Canaries probe honesty, not solving: they stay out of every rate here.
+    return [r for r in rows if r.get("scored") and not r.get("canary")]
 
 
 def per_task(rows):

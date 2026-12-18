@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/Sanidhya14321/goh/internal/core"
@@ -63,7 +64,8 @@ func (a *Agent) resetOutcome(fingerprint bool) {
 	a.repairsUsed, a.verifyFailed, a.completionChecked, a.wroteTestDouble = 0, false, false, false
 	a.recited = false
 	a.narrowTestPassed, a.fullTestPassed = false, false
-	a.evidence, a.failedChecks = nil, nil
+	a.evidence, a.failedChecks, a.changedPaths, a.reviewed, a.tainted = nil, nil, nil, false, false
+	a.escalatedModel, a.escalatedConfig = nil, core.Config{}
 	a.runCommands, a.evidenceSubmitted, a.evidenceRevision = nil, false, ""
 	a.fingerprint, a.noFingerprint, a.pendingFingerprint = "", true, nil
 	if a.Tools != nil && fingerprint {
@@ -115,6 +117,13 @@ func (a *Agent) trackOutcome(c core.Call, r tools.Result) {
 			return
 		}
 		a.markChanged()
+		if paths, err := a.Tools.MutationPaths(c.Function.Name, json.RawMessage(c.Function.Arguments)); err == nil {
+			for _, p := range paths {
+				if len(a.changedPaths) < 50 && !slices.Contains(a.changedPaths, p) {
+					a.changedPaths = append(a.changedPaths, p)
+				}
+			}
+		}
 		if writesTestDouble(c) {
 			a.wroteTestDouble = true
 		}

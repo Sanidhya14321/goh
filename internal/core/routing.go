@@ -28,9 +28,9 @@ func (c Config) ValidateProtocol() error {
 func (c Config) ValidateModelRoles() error {
 	for role, profile := range c.ModelRoles {
 		switch role {
-		case "compaction", "task", "explore", "title":
+		case "compaction", "task", "explore", "title", "escalation":
 		default:
-			return fmt.Errorf("unsupported model role %q (use compaction, task, explore or title)", role)
+			return fmt.Errorf("unsupported model role %q (use compaction, task, explore, title or escalation)", role)
 		}
 		if !profileName.MatchString(profile) {
 			return fmt.Errorf("model role %s needs a named profile", role)

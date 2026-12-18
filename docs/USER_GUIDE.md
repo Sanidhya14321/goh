@@ -199,6 +199,9 @@ model list goes back to the picker, and a failed step is explained there.
 - **Enter** sends; **Alt+Enter** or **Ctrl+J** adds a line. Multi-line paste is supported.
 - During a run, Enter queues up to five prompts, sent in order after the run completes. If the run
   fails, is cancelled or stops for input, queued prompts return to the composer.
+- During a run, `/steer TEXT` and Enter sends TEXT into that run instead: it reaches the model before
+  its next request (after the current tool calls finish) and is saved in the session like any message.
+  Local sessions only; not while attached to `goh serve`.
 - Left/Right, Home/End, Ctrl+A/Ctrl+E, Ctrl+W (delete word), Ctrl+U (clear).
 - Up/Down move through lines, then through prompt history.
 - Tab completes slash commands, including configured custom commands.
@@ -330,7 +333,7 @@ and, when `prices` are set, `cost_usd`.
 
 `--experiment NAME` (repeatable, or `"experiments": [...]` in the config) turns on a research
 prototype: `submission-evidence`, `recoverable-compression`, `retrieval-expansion` or
-`task-recitation` or `sectioned-summary` (compaction summaries under fixed headings). All are off by
+`task-recitation`, `sectioned-summary` (compaction summaries under fixed headings) or `independent-review` (a fresh read-only subagent reviews the changes once before the run ends; a failing verdict goes back to the model once) or `tainted-approvals` (after a run reads web, search or MCP output, session approvals of `webfetch` and `websearch` ask again for the rest of the run; `--allow` grants still apply) or `ranked-map` (`repo_map` orders files by PageRank over name references, so its limit keeps the most-referenced code; a project too large for the session-start file list gets the top of that map instead). All are off by
 default; see [experiments](BENCHMARKS.md).
 
 `run_finished` carries `outcome` (`verified`, `unverified`, `no_changes`, `failed_verification`)
@@ -800,7 +803,10 @@ goh snapshots undo SESSION --yes
 "model_roles": {"compaction": "fast-summary", "task": "worker", "explore": "fast-summary"}
 ```
 
-Unset roles inherit; `explore` falls back to `task`. Roles never change permissions.
+Unset roles inherit; `explore` falls back to `task`. Roles never change permissions. `escalation` names a
+stronger profile that takes over the rest of a run's turns after its first failure signal (a configured
+check that failed, or a failing `independent-review`); `run_finished` is preceded by a `model_escalated`
+record when it happens.
 
 ---
 

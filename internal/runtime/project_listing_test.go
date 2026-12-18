@@ -71,3 +71,35 @@ func TestProjectListing(t *testing.T) {
 		})
 	}
 }
+
+// Phase review K4: with ranked-map, a project too large for the file list
+// gets the top of the ranked repo map at session start instead of nothing.
+func TestRankedOverviewForLargeProjects(t *testing.T) {
+	root := testutil.TempDir(t)
+	for i := 0; i <= listingMaxFiles; i++ {
+		os.WriteFile(filepath.Join(root, fmt.Sprintf("f%03d.go", i)), []byte(fmt.Sprintf("package f\nfunc F%03d() { Shared() }\n", i)), 0o644)
+	}
+	os.WriteFile(filepath.Join(root, "shared.go"), []byte("package f\nfunc Shared() {}\n"), 0o644)
+	c := core.Defaults()
+	c.SessionDir, c.ContextWindow, c.Model = t.TempDir(), 1<<20, "fixture"
+	c.Experiments = []string{core.ExperimentRankedMap}
+	s, err := session.New(c.SessionDir, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	a, err := New(c, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(a.projectListing, rankedOverviewPrefix) || !strings.Contains(a.projectListing, "shared.go: Shared") {
+		t.Fatalf("overview:\n%.300s", a.projectListing)
+	}
+	if strings.Index(a.projectListing, "Shared") > strings.Index(a.projectListing, "F000") {
+		t.Fatal("most-referenced file is not first")
+	}
+	c.Experiments = nil
+	if b, _ := New(c, s); b.projectListing != "" {
+		t.Fatal("overview without the experiment")
+	}
+}

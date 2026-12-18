@@ -49,16 +49,18 @@ with tempfile.TemporaryDirectory(prefix='harness-tui-') as temporary, tempfile.T
     outside_sessions=pathlib.Path(tempfile.mkdtemp(prefix='harness-undo-sessions-'))
     queue_script=root/'queue-script.json'
     queue_script.write_text(json.dumps([{'text':'First reply.','delay_ms':2500},{'text':'Second reply.'}]))
+    steer_script=root/'steer-script.json'
+    steer_script.write_text(json.dumps([{'calls':[{'id':'steer-list','type':'function','function':{'name':'list_files','arguments':'{}'}}],'delay_ms':2500},{'text':'Steered reply.'}]))
     undo_script=root/'undo-script.json'
     undo_script.write_text(json.dumps([{'calls':[{'id':'undo-create','type':'function','function':{'name':'create_file','arguments':json.dumps({'path':'undo-target.txt','content':'made in turn one'})}}]},{'text':'Undo fixture complete.'}]))
-    for case, scenario in [('text', 'text'), ('permission_denial', 'shell'), ('edit_approval', 'edit'), ('shell_cancellation', 'script'), ('termination', 'text'), ('tasks_and_compaction', 'tasks'), ('question_answers', 'questions'), ('question_dismissal', 'questions'), ('question_cancellation', 'questions'), ('subagent_approval','child'), ('subagent_cancellation','child-cancel'), ('formatter_approval','formatter'), ('formatter_denial','formatter'), ('formatter_cancellation','formatter'), ('typed_child','typed'), ('undo_redo','undo'), ('editor_handoff','text'), ('theme_light','text'), ('queued_prompt','queue'), ('timestamps','text'), ('timeline_revert','undo'), ('user_shell','text'), ('background_job','job'), ('provider_models','text'), ('plan_exit','planexit')]:
+    for case, scenario in [('text', 'text'), ('permission_denial', 'shell'), ('edit_approval', 'edit'), ('shell_cancellation', 'script'), ('termination', 'text'), ('tasks_and_compaction', 'tasks'), ('question_answers', 'questions'), ('question_dismissal', 'questions'), ('question_cancellation', 'questions'), ('subagent_approval','child'), ('subagent_cancellation','child-cancel'), ('formatter_approval','formatter'), ('formatter_denial','formatter'), ('formatter_cancellation','formatter'), ('typed_child','typed'), ('undo_redo','undo'), ('editor_handoff','text'), ('theme_light','text'), ('queued_prompt','queue'), ('steer_prompt','steer'), ('timestamps','text'), ('timeline_revert','undo'), ('user_shell','text'), ('background_job','job'), ('provider_models','text'), ('plan_exit','planexit')]:
         # Reserve an ephemeral fixture port; it is local-only and credential-free.
         import socket
         with socket.socket() as sock:
             sock.bind(('127.0.0.1', 0))
             port = sock.getsockname()[1]
         arguments = [str(base / 'bin/scripted-model'), '--listen', f'127.0.0.1:{port}']
-        arguments += ['--script', str(queue_script if scenario=='queue' else undo_script if scenario=='undo' else typed_script if scenario=='typed' else formatter_script if scenario=='formatter' else child_cancel_script if scenario=='child-cancel' else child_script if scenario=='child' else question_script if scenario=='questions' else task_script if scenario=='tasks' else script)] if scenario in ('script','tasks','questions','child','child-cancel','formatter','typed','undo','queue') else ['--scenario', scenario]
+        arguments += ['--script', str(steer_script if scenario=='steer' else queue_script if scenario=='queue' else undo_script if scenario=='undo' else typed_script if scenario=='typed' else formatter_script if scenario=='formatter' else child_cancel_script if scenario=='child-cancel' else child_script if scenario=='child' else question_script if scenario=='questions' else task_script if scenario=='tasks' else script)] if scenario in ('script','tasks','questions','child','child-cancel','formatter','typed','undo','queue','steer') else ['--scenario', scenario]
         fixture = subprocess.Popen(arguments, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         master, slave = pty.openpty()
         # A fixed 80x24 terminal, matched by the screen emulator.
@@ -201,6 +203,24 @@ with tempfile.TemporaryDirectory(prefix='harness-tui-') as temporary, tempfile.T
                         time.sleep(.02)
                     assert prompts==['Exercise the fixture','Second prompt'],prompts
                     assert any('Second reply.' in x for x in replies),replies
+                elif case=='steer_prompt':
+                    time.sleep(.6)  # the first request is in flight (delayed 2.5 s)
+                    os.write(master, b'/steer use the v2 API')
+                    time.sleep(.2)
+                    os.write(master, b'\r')
+                    wait_for(b'[steer] use the v2 API')
+                    roles=[]
+                    for attempt in range(750):
+                        records=[r for j in (root/case).glob('*.jsonl') for r in live_records(j) if r['type']=='message']
+                        roles=[(r['data'].get('role'),r['data'].get('content','')) for r in records]
+                        if any('Steered reply.' in c for _,c in roles): break
+                        time.sleep(.02)
+                    users=[c for role,c in roles if role=='user']
+                    assert users==['Exercise the fixture','use the v2 API'],users
+                    at=[i for i,(role,c) in enumerate(roles) if c=='use the v2 API'][0]
+                    assert roles[at-1][0]=='tool' and 'Steered reply.' in roles[at+1][1],roles
+                    runs=[r for j in (root/case).glob('*.jsonl') for r in live_records(j) if r['type']=='run_started']
+                    assert len(runs)==1,'steering started a new run'
                 elif case=='provider_models':
                     wait_reply('Fixture response')
                     models=[]
