@@ -59,6 +59,8 @@ type Agent struct {
 	failedChecks    map[string]bool // check commands that failed this run (fail-to-pass evidence)
 	changedPaths    []string        // files the edit tools changed this run (independent review)
 	reviewed        bool            // the independent review ran this run
+	tainted         bool            // this run read outside content (web, search, MCP): egress session grants pause
+	sessionGranted  map[string]bool // grants made by session approval (as opposed to --allow)
 	repeats         int
 	degraded        map[string]string
 	Config          core.Config
@@ -370,6 +372,12 @@ func (a *Agent) Permission(ctx context.Context, p core.Permission) (core.Decisio
 	// A plain-name grant is the operator's (--allow); session approvals of an
 	// MCP tool are stored under its pinned key.
 	granted := a.Grants[p.Tool] || a.Grants[grantKey] || (scope != "" && a.scopedGrants[scopedKey])
+	if a.tainted && a.egress(p.Tool) && (!a.Grants[p.Tool] || a.sessionGranted[p.Tool]) {
+		// Outside content read this run may carry injected instructions:
+		// session approvals of tools that send data out ask again
+		// (operator --allow grants still apply).
+		granted = false
+	}
 	d := core.Decision{Allow: granted && rule != "ask"}
 	var e error
 	if !d.Allow {
@@ -393,6 +401,10 @@ func (a *Agent) Permission(ctx context.Context, p core.Permission) (core.Decisio
 			a.scopedGrants[scopedKey] = true
 		} else {
 			a.Grants[grantKey] = true
+			if a.sessionGranted == nil {
+				a.sessionGranted = map[string]bool{}
+			}
+			a.sessionGranted[grantKey] = true // approved in this session, not by --allow
 		}
 	}
 	data := map[string]any{"tool": p.Tool, "allowed": d.Allow, "session": d.Session}
@@ -1155,6 +1167,7 @@ func (a *Agent) start(c core.Call) error {
 }
 func (a *Agent) finish(c core.Call, r tools.Result) error {
 	a.trackOutcome(c, r)
+	a.noteUntrusted(c, r)
 	d := map[string]any{"id": c.ID, "result": r}
 	if began, ok := a.toolBegan.LoadAndDelete(c.ID); ok {
 		d["duration_ms"] = time.Since(began.(time.Time)).Milliseconds()
