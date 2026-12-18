@@ -57,6 +57,8 @@ type Agent struct {
 	lastCall        string
 	recentCalls     []string        // last calls, for the alternation check
 	failedChecks    map[string]bool // check commands that failed this run (fail-to-pass evidence)
+	changedPaths    []string        // files the edit tools changed this run (independent review)
+	reviewed        bool            // the independent review ran this run
 	repeats         int
 	degraded        map[string]string
 	Config          core.Config
@@ -856,6 +858,16 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 				}
 				a.event("completion_check", map[string]any{"reason": "task recited before finishing", "experiment": core.ExperimentTaskRecitation})
 				continue
+			}
+			if a.needsReview() {
+				a.reviewed = true
+				if problems := a.independentReview(ctx); problems != "" {
+					if e := a.commit(core.Message{Role: "user", Content: reviewHandback + problems, Automatic: true}); e != nil {
+						return "failed", e
+					}
+					a.event("completion_check", map[string]any{"reason": "independent review found problems", "experiment": core.ExperimentIndependentReview})
+					continue
+				}
 			}
 			verifyStart := time.Now()
 			retry, st, e := a.verifyAndMaybeRepair(ctx)

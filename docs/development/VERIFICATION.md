@@ -432,6 +432,7 @@ Local, macOS ARM64, Go 1.27.4: `gofmt`, `go vet`, `go test -race ./...`, Linux a
 - P3-3/P3-4 `TestBoundedResults`: the oversized fixture result names `artifact_id`, and the saved text is complete (over 64 KB) and plain; `TestElicitation*` now match the plain text.
 - P9-2 `TestAuditTrajectoryFlags`: `git log -p --all`, `../solution/…` and `webfetch` are flagged; `git status && git diff && go test`, non-start records and file-write content are not. Impossible canary tasks (P9-6) are not added yet.
 - P2-L2 `TestEvidenceRecordsFailToPass`: `test -f new.txt` fails, the file is created, the check passes, and `failed_before` is true; when the check only ever passed, it is false.
+- P2-L1 `TestIndependentReviewHandsBackOnce`: one review runs, its prompt carries the request and the changed file, and the failing problem reaches the model once. The run then completes.
 
 ## RC180 goh upgrade and first release
 
