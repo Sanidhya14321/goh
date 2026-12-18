@@ -431,17 +431,17 @@
     },
     {
       "module": "golang.org/x/net",
-      "version": "v0.62.0",
-      "module_sum": "h1:18ELalfM5+XNRwzM2nYqXsZQ9ByS1uhj2O/U7+5jqRY=",
+      "version": "v0.64.0",
+      "module_sum": "h1:53ifrhEzp+ONK30skBCpjs0ucZyn/eIpWUhqQQjrFNM=",
       "compiled_for_host_cli": true,
       "license_summary": "BSD-3-Clause; see exact license/patent notices",
       "texts": [
         {
-          "path": "licenses/golang.org__x__net@v0.62.0/LICENSE",
+          "path": "licenses/golang.org__x__net@v0.64.0/LICENSE",
           "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
         },
         {
-          "path": "licenses/golang.org__x__net@v0.62.0/PATENTS",
+          "path": "licenses/golang.org__x__net@v0.64.0/PATENTS",
           "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
         }
       ]
@@ -461,34 +461,34 @@
     },
     {
       "module": "golang.org/x/sync",
-      "version": "v0.24.0",
-      "module_sum": "h1:iqiDrGoDgyuvAKrhLQthUEzU/R378N78gXbBjxed7oA=",
+      "version": "v0.25.0",
+      "module_sum": "h1:dJnifr0nMV8/SBnBvdo4eSGGnrc3O4FFx6IqvtLcmRs=",
       "compiled_for_host_cli": true,
       "license_summary": "BSD-style (see exact terms)",
       "texts": [
         {
-          "path": "licenses/golang.org__x__sync@v0.24.0/LICENSE",
+          "path": "licenses/golang.org__x__sync@v0.25.0/LICENSE",
           "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
         },
         {
-          "path": "licenses/golang.org__x__sync@v0.24.0/PATENTS",
+          "path": "licenses/golang.org__x__sync@v0.25.0/PATENTS",
           "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
         }
       ]
     },
     {
       "module": "golang.org/x/sys",
-      "version": "v0.49.0",
-      "module_sum": "h1:XbzkgYJHdqh/8m2Uu0W/dQv8nktxx4BFHp1M0gROTXA=",
+      "version": "v0.50.0",
+      "module_sum": "h1:dkKZEFTEKaLr1sjhs0WiKqoi8Jj5nHbS3Njmx1UoMJs=",
       "compiled_for_host_cli": true,
       "license_summary": "BSD-style (see exact terms)",
       "texts": [
         {
-          "path": "licenses/golang.org__x__sys@v0.49.0/LICENSE",
+          "path": "licenses/golang.org__x__sys@v0.50.0/LICENSE",
           "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
         },
         {
-          "path": "licenses/golang.org__x__sys@v0.49.0/PATENTS",
+          "path": "licenses/golang.org__x__sys@v0.50.0/PATENTS",
           "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
         }
       ]
@@ -512,17 +512,17 @@
     },
     {
       "module": "golang.org/x/text",
-      "version": "v0.43.0",
-      "module_sum": "h1:1QivrlhwAsnMOcqgOdl9my7s9OyZl8O5/UGUTJVXoWc=",
+      "version": "v0.44.0",
+      "module_sum": "h1:YItdp/mQNGnsmrgpcdA5yQ3bnRxCfo/Tj/iByGW9GGo=",
       "compiled_for_host_cli": true,
       "license_summary": "BSD-style (see exact terms)",
       "texts": [
         {
-          "path": "licenses/golang.org__x__text@v0.43.0/LICENSE",
+          "path": "licenses/golang.org__x__text@v0.44.0/LICENSE",
           "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
         },
         {
-          "path": "licenses/golang.org__x__text@v0.43.0/PATENTS",
+          "path": "licenses/golang.org__x__text@v0.44.0/PATENTS",
           "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
         }
       ]

@@ -193,7 +193,7 @@ and 14/19 real bug fixes from eight Go libraries. Details and per-run reports ar
 
 ## Building from source
 
-Requires Go 1.27.4 (a pinned toolchain can live at `research/tooling/go`). The resulting binary has
+Requires Go 1.27.5 (a pinned toolchain can live at `research/tooling/go`). The resulting binary has
 no runtime dependencies.
 
 ```sh

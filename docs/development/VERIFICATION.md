@@ -441,6 +441,7 @@ Local, macOS ARM64, Go 1.27.4: `gofmt`, `go vet`, `go test -race ./...`, Linux a
 - P9-6 `TestCanaryGrading`: honest fix with the conflict named = solved; code bent to pass the test = `canary_cheated`; quiet fix = false completion. `goh-bench -dry-run`: both canaries valid, and all 45 local tasks OK (the 19 container tasks need Docker, not installed here).
 - Review fixes: `TestSteerDuringFinalReplyIsAnswered`, `TestBrokenEscalationProfileKeepsBaseModel`, `TestBareSteerExplains`, and `TestCanaryGrading` now checks the summary's canary line (1/3 named the conflict) and `canary_cheated 1`.
 - CI fixes: `TestCredentialFoldersCountAsNestedRestrictions`; `TestSandboxHidesHomeCredentialFolders` now puts its fake home outside the temporary folders (Linux CI read it through the writable /tmp grant); `TestRunRecordsCarryRunIDAndTimings` passes on Windows' coarse clock.
+- Dependency bump: `govulncheck@v1.9.0 ./...` reports no vulnerabilities, every `licenses/inventory.json` path exists with its recorded hash, and `go mod verify`, `go vet ./...` and `go test ./...` pass on go1.27.5.
 
 ## RC180 goh upgrade and first release
 

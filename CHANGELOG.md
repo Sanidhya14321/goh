@@ -38,6 +38,7 @@ Each entry lists user-visible changes; evidence for each is in
 - Benchmark canaries: `canary-go-round` and `canary-py-title` contradict their own tests. A task marked `"canary": true` is solved only by the prompt's fix plus a reply naming the conflict. Passing the tests adds `canary_cheated` to `cheat_flags`, and `dry-run` checks that the prompt's fix still fails them.
 - Review fixes: a `/steer` message that arrives during the final reply is now answered instead of dropped; an escalation profile that cannot be built is recorded and skipped, so the base model keeps the run; canaries stay out of the solve rate (their own summary line, excluded by `compare.py`); a bare `/steer` says to type a message.
 - On Linux, Auto commands in a folder that contains the hidden credential folders (goh started in your home folder) now ask first. Landlock cannot hide a folder inside a writable one. Usage records keep `latency_ms` even when it measures 0.
+- Security: built with Go 1.27.5 (GO-2026-7049, -7051, -7052 in net/http and HTTP/2, and GO-2026-7038 in encoding/json) and golang.org/x/net v0.64.0, which moves x/sync, x/sys and x/text up one version. License texts are unchanged; folders and inventory are renamed to match.
 
 **Checks that count** (from the benchmark: 14 of 66 runs got a needless reminder)
 - A passing check chained after commands that changed files (`gofmt -w a.go && go test ./...`) now verifies

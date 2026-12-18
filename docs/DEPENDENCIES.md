@@ -4,7 +4,7 @@ The seven direct dependencies (`bubbletea/v2`, `x/ansi`, the MCP Go SDK, `jsonsc
 
 Exact upstream license, attribution and patent files are preserved under `licenses/`. `licenses/inventory.json` records paths and SHA-256 hashes. Original project material uses Apache-2.0 in `LICENSE`; third-party notices retain their original terms.
 
-Go 1.27.4 is development tooling and supplies the standard library/runtime to release binaries (raised from 1.27.3 for GO-2026-6859, an HTTP server race fixed in 1.27.4). Its license and bundled third-party notices are in `licenses/go1.27.4/`; they are byte-identical to 1.27.3's. Release and CI tooling run with `go run` at pinned versions and is not linked into goh: `golang.org/x/vuln/cmd/govulncheck@v1.9.0` (CI `vulncheck` job, `make vulncheck`) and `github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@v1.10.0` (release SBOM). REA 6.8.0, Node, Bun and OpenCode are research tooling/reference artifacts, outside the product dependency graph and not runtime requirements.
+Go 1.27.5 is development tooling and supplies the standard library/runtime to release binaries (raised from 1.27.4 for GO-2026-7049, GO-2026-7051, GO-2026-7052 and GO-2026-7038 in net/http, its HTTP/2 code and encoding/json, fixed in 1.27.5; earlier from 1.27.3 for GO-2026-6859). Its license and bundled third-party notices are in `licenses/go1.27.5/`; they are byte-identical to 1.27.4's. Release and CI tooling run with `go run` at pinned versions and is not linked into goh: `golang.org/x/vuln/cmd/govulncheck@v1.9.0` (CI `vulncheck` job, `make vulncheck`) and `github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@v1.10.0` (release SBOM). REA 6.8.0, Node, Bun and OpenCode are research tooling/reference artifacts, outside the product dependency graph and not runtime requirements.
 
 | Module | Version | Host CLI | License text summary |
 |---|---|---|---|
@@ -39,12 +39,12 @@ Go 1.27.4 is development tooling and supplies the standard library/runtime to re
 | `golang.org/x/crypto` | `v0.58.0` | no | See preserved license texts |
 | `golang.org/x/exp` | `v0.0.0-20220909182711-5c715a9e8561` | no | BSD-style (see exact terms) |
 | `golang.org/x/mod` | `v0.41.0` | no | BSD-style (see exact terms) |
-| `golang.org/x/net` | `v0.62.0` | yes | BSD-3-Clause; see exact license/patent notices |
+| `golang.org/x/net` | `v0.64.0` | yes | BSD-3-Clause; see exact license/patent notices |
 | `golang.org/x/oauth2` | `v0.35.0` | yes | BSD-style (see exact terms) |
-| `golang.org/x/sync` | `v0.24.0` | yes | BSD-style (see exact terms) |
-| `golang.org/x/sys` | `v0.49.0` | yes | BSD-style (see exact terms) |
+| `golang.org/x/sync` | `v0.25.0` | yes | BSD-style (see exact terms) |
+| `golang.org/x/sys` | `v0.50.0` | yes | BSD-style (see exact terms) |
 | `golang.org/x/term` | `v0.47.0` | no | See preserved license texts |
-| `golang.org/x/text` | `v0.43.0` | yes | BSD-style (see exact terms) |
+| `golang.org/x/text` | `v0.44.0` | yes | BSD-style (see exact terms) |
 | `golang.org/x/time` | `v0.15.0` | yes | BSD-style (see exact terms) |
 | `golang.org/x/tools` | `v0.51.0` | no | BSD-style (see exact terms) |
 
@@ -56,4 +56,4 @@ Vulnerability audit: the local `govulncheck` result is retained under `research/
 
 The initial transitive `golang.org/x/text v0.14.0` selection produced module-only findings GO-2026-5970 and GO-2026-6629. It was raised to pinned `v0.41.0`, which also raised graph-only `golang.org/x/tools` to `v0.48.0` and `golang.org/x/mod` to `v0.38.0`. All three requested direct dependency pins remain unchanged. The subsequent source/symbol scan with govulncheck v1.9.0, Go 1.27.3 and database modification time 2026-11-02T22:01:43Z returned no findings. Exact scanner metadata is in the retained JSON record.
 
-The web-fetch HTML tokenizer pins golang.org/x/net v0.62.0. Minimal version selection also advances x/sync to v0.24.0, x/sys to v0.49.0 and x/text to v0.43.0; the original UI/MCP/schema dependency pins remain unchanged. Exact selected versions and copied notices are recorded in go.mod/go.sum and licenses/inventory.json.
+The web-fetch HTML tokenizer pins golang.org/x/net v0.64.0 (raised from v0.62.0 for GO-2026-7051 and GO-2026-7052). Minimal version selection also advances x/sync to v0.25.0, x/sys to v0.50.0 and x/text to v0.44.0; license texts are byte-identical to the previous versions; the original UI/MCP/schema dependency pins remain unchanged. Exact selected versions and copied notices are recorded in go.mod/go.sum and licenses/inventory.json.
