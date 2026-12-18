@@ -16,8 +16,51 @@ Status key: `[ ]` to do · `[~]` in progress · `[x]` done and measured · `[!]`
 - [x] P7 Auto mode runs commands with the network on: confirmed (`access.go:236`, `sandbox_policy.go:36-41`, `USER_GUIDE.md:451`).
 - [x] P9 claim that `bench/tools/compare.py` has no confidence intervals or paired tests: confirmed.
 - [x] arXiv 2610.34577 (used by P2-L1) exists. It tested on Terminal-Bench 2.1, not 2.0. arXiv 2611.10404 (used by P9-2) exists.
-- [ ] P8 says the cost formula appears twice, at `stats.go:29` and `config.go:503`. Those line numbers did not match on a quick look. Separately, `cmd/bench/main.go:1218` computes cost on its own.
+- [x] P8 said the cost formula appears twice (`stats.go:29`, `config.go:503`). **Wrong:** there is one formula, `ModelPrice.Cost`, and `cmd/harness/stats.go` reuses it through `PriceFor`.
 - [ ] Citations the agents read only as abstracts or search snippets. Each report's section 5 lists them; check these before you cite them outside this review.
+
+## Status (18 Dec 2026)
+
+23 commits from `e4fbadf` to `ddf1699`; no push. After the last one: `go vet ./...`, `go test ./...`, `-race` on
+every changed package, `make acceptance` and all seven PTY suites (`make e2e`) pass. Each item has a test
+named in `docs/development/VERIFICATION.md` (Phase review section).
+
+| Wave | Item | Status | Commit |
+|---|---|---|---|
+| 0 | P9-0 scorecard and ship rule (documented in `BENCHMARKS.md`) | [x] | 1138eb5 |
+| 0 | P9-1 confidence intervals, pass^k, paired sign test | [x] | 8bd749e |
+| 0 | P9-4 reasoning effort in results (model, protocol and profile were already recorded) | [x] | 1138eb5 |
+| 0 | P3-1 per-tool call and error counts; edit error rate in `compare.py` | [x] | 1138eb5 |
+| 0 | P8-1 `run_id` on run records, `latency_ms`, `duration_ms` | [x] | 243bad0 |
+| 0 | P4-2 small-window arm (no code: `--arm "small=--context-window=32768"`) | [x] | 1138eb5 |
+| 1 | P4-1 Anthropic cache breakpoint off the task state (**bug**) | [x] | e4fbadf |
+| 1 | S1 credential folders hidden from unprompted commands | [x] | e389baf |
+| 1 | S4 secrets redacted in command output before journal and model | [x] | ea9b3ff |
+| 1 | S5 MCP session approvals pinned to the tool definition | [x] | c1f031a |
+| 1 | P6-1 stream idle watchdog (5 min) instead of a 10-minute total timeout | [x] | 403d250 |
+| 1 | P6-2 `Retry-After` dates and jitter | [x] | dd8edfa |
+| 1 | P6-3 `model_context_window_exceeded` (`pause_turn` stays refused: goh sends no server tools) | [x] | ae5dfda |
+| 1 | K1 repo-map caches hold one scan | [x] | bf9a9e9 |
+| 1 | P8-4 run cost without a cap (reasoning tokens: backlog) | [x] | 5ec7f73 |
+| 2 | S2 Auto commands offline; networked commands ask (owner approved) | [x] | ff376bf |
+| 2 | P3-2 apply_patch: where-it-diverged hints | [x] | a4e6134 |
+| 2 | P3-2 apply_patch: whitespace-tolerant matching | [!] | conflicts with the "unique exact context" contract in `COMPATIBILITY_MATRIX.md` |
+| 2 | P1-1 `--output-schema`, exit 7, `total_tokens` | [x] | 5ca51fe |
+| 2 | P1-2 deny with a reason | [x] | 441cb59 |
+| 2 | P2-L2 fail-to-pass evidence | [x] | 2fda6f5 |
+| 2 | P2-L3 alternation detection (same-error check: backlog) | [x] | 185c8ff |
+| 2 | P9-2 `cheat_flags` audit | [x] | ed1177e |
+| 2 | P9-6 impossible canary tasks | [ ] | backlog: needs hand-built tasks |
+| 2 | P3-3/P3-4 MCP plain text and artifacts | [x] | c113091 |
+| 2 | P4-3 sectioned summary (experiment `sectioned-summary`) | [~] | 0ef9dac; needs the P4-2 A/B run |
+| 3 | P2-L1 independent review (experiment `independent-review`) | [~] | 0d4b658; needs an A/B run |
+| 3 | S3 tainted approvals (experiment `tainted-approvals`, web tools only) | [~] | ddf1699 |
+| 3 | K3/K4 PageRank repo map | [ ] | needs P9-5 tasks first, or gains cannot be measured |
+| 3 | P1-5 mid-run steering | [ ] | not started |
+| 3 | P6-6 escalation cascade | [ ] | not started |
+| 3 | P9-5 fresh, unsaturated tasks | [ ] | needs model quota and task mining |
+
+`[~]` = built and tested, off by default until a benchmark A/B run (which spends quota) shows it helps.
 
 ## Wave 0: measure first (everything after this depends on it)
 
