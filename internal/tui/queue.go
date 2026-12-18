@@ -30,9 +30,11 @@ func (m *model) activeKey(v tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		steer, steering := strings.CutPrefix(prompt, "/steer ")
 		switch {
 		case prompt == "":
+		case prompt == "/steer" || steering && strings.TrimSpace(steer) == "":
+			m.status = "Type the message after /steer"
 		case steering && m.attached():
 			m.status = "/steer works in a local session only; the draft is kept"
-		case steering && strings.TrimSpace(steer) != "":
+		case steering:
 			// Delivered into this run before its next model request.
 			if err := m.a.Steer(strings.TrimSpace(steer)); err != nil {
 				m.status = "Not sent: " + err.Error() + "; the draft is kept"

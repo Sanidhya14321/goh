@@ -259,3 +259,12 @@ func TestSteerWhileActive(t *testing.T) {
 		t.Fatal("refused steer must keep the draft", m.queue, m.input, m.status)
 	}
 }
+
+func TestBareSteerExplains(t *testing.T) {
+	m := &model{width: 80, height: 20, active: true, cancel: func() {}}
+	typeText(m, "/steer")
+	m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if m.input != "/steer" || !strings.Contains(m.status, "after /steer") {
+		t.Fatal(m.input, m.status)
+	}
+}

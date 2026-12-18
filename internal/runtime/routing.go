@@ -425,7 +425,10 @@ func (a *Agent) escalate(reason string) error {
 	}
 	model, config, err := a.modelForRole("escalation")
 	if err != nil {
-		return err
+		// A broken profile must not end a run the base model can still repair.
+		d := map[string]any{"reason": reason, "error": err.Error(), "kept": a.Config.Model}
+		a.event("model_escalated", d)
+		return a.Store.Append("model_escalated", d)
 	}
 	a.escalatedModel, a.escalatedConfig = model, config
 	d := map[string]any{"reason": reason, "profile": config.Profile, "model": config.Model}

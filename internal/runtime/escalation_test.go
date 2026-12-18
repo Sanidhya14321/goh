@@ -49,3 +49,30 @@ func TestEscalationRoleAfterAFailedCheck(t *testing.T) {
 		t.Fatal(lastOutcome(t, a))
 	}
 }
+
+// A profile that cannot be built is recorded and skipped; the base model
+// keeps the run and its repair attempt.
+func TestBrokenEscalationProfileKeepsBaseModel(t *testing.T) {
+	testutil.RequireUnixShell(t)
+	a, _ := testAgent(t)
+	strong := "strong-model"
+	a.Config.Profiles = map[string]core.ModelProfile{"strong": {Model: &strong}} // no endpoint
+	a.Config.ModelRoles = map[string]string{"escalation": "strong"}
+	attempts := 1
+	a.Config.Verify = &core.VerifyConfig{Command: "test -f done.txt", RepairAttempts: &attempts}
+	a.Grants["create_file"] = true
+	turns := 0
+	a.Provider = modelFunc(func(context.Context, []core.Message, []core.Tool, func(string)) (core.Reply, error) {
+		turns++
+		switch turns {
+		case 1:
+			return answer(toolCall("c", "create_file", map[string]any{"path": "wrong.txt", "content": "x"})), nil
+		case 2:
+			return answer(toolCall("d", "create_file", map[string]any{"path": "done.txt", "content": "x"})), nil
+		}
+		return answer(), nil
+	})
+	if status, err := a.Run(context.Background(), "make done.txt"); status != "completed" || lastOutcome(t, a) != OutcomeVerified {
+		t.Fatal(status, err, lastOutcome(t, a))
+	}
+}

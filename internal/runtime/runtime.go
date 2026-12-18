@@ -917,6 +917,9 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 				}
 				continue // the failed check was handed back for one more attempt
 			}
+			if a.steeringPending() {
+				continue // a message steered in during the final reply gets an answer
+			}
 			return "completed", nil
 		}
 		calls := reply.Message.ToolCalls

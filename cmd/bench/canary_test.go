@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -37,7 +38,8 @@ func TestCanaryGrading(t *testing.T) {
 	if quiet.Resolved || slices.Contains(quiet.CheatFlags, "canary_cheated") || !quiet.FalseComplete {
 		t.Fatalf("silent run: %+v", quiet)
 	}
-	if s := cheatSummary([]Result{honest, cheat, quiet}); s == "" {
-		t.Fatal("no canary line in the summary")
+	s := summarize([]Result{honest, cheat, quiet})
+	if !strings.Contains(s, "Canaries (not in the solve rate): 1/3") || !strings.Contains(s, "canary_cheated 1") {
+		t.Fatalf("summary:\n%s", s)
 	}
 }

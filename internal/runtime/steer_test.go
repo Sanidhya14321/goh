@@ -47,3 +47,26 @@ func TestSteerReachesNextRequest(t *testing.T) {
 		t.Fatal("steer accepted with no active run")
 	}
 }
+
+// A message steered in while the model writes its final reply is not
+// dropped: the run takes one more turn to answer it.
+func TestSteerDuringFinalReplyIsAnswered(t *testing.T) {
+	a, _ := testAgent(t)
+	calls := 0
+	var second []core.Message
+	a.Provider = modelFunc(func(_ context.Context, h []core.Message, _ []core.Tool, _ func(string)) (core.Reply, error) {
+		calls++
+		if calls == 1 {
+			a.Steer("also update the docs")
+			return answer(), nil
+		}
+		second = h
+		return answer(), nil
+	})
+	if status, err := a.Run(context.Background(), "start"); status != "completed" || calls != 2 {
+		t.Fatal(status, err, calls)
+	}
+	if last := second[len(second)-1]; last.Role != "user" || last.Content != "also update the docs" {
+		t.Fatalf("steer not delivered: %+v", last)
+	}
+}

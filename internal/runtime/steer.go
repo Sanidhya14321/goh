@@ -29,9 +29,15 @@ func (a *Agent) openSteering(open bool) {
 	a.steerMu.Lock()
 	a.steerOpen = open
 	if !open {
-		a.steering = nil // a message that arrived too late is dropped; the caller sees it was not delivered
+		a.steering = nil // only after cancellation or a failure: a completed run answers pending messages first
 	}
 	a.steerMu.Unlock()
+}
+
+func (a *Agent) steeringPending() bool {
+	a.steerMu.Lock()
+	defer a.steerMu.Unlock()
+	return len(a.steering) > 0
 }
 
 func (a *Agent) deliverSteering() error {
