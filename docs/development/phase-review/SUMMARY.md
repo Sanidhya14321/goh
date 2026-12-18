@@ -21,8 +21,10 @@ Status key: `[ ]` to do · `[~]` in progress · `[x]` done and measured · `[!]`
 
 ## Status (18 Dec 2026)
 
-23 commits from `e4fbadf` to `ddf1699`; no push. After the last one: `go vet ./...`, `go test ./...`, `-race` on
-every changed package, `make acceptance` and all seven PTY suites (`make e2e`) pass. Each item has a test
+Commits `e4fbadf` to `cb7fdd6` on `harness/next`, pushed 18 Dec. After the last one: `make vet`, gofmt,
+`make race` (every package), `make fuzz`, `make acceptance`, all seven PTY suites (`make e2e`), `compare_test.py`
+and `goh-bench -dry-run` (45 local tasks; the 19 container tasks need Docker) pass. No benchmark run yet:
+ChatGPT access is unavailable, so every `[~]` waits for quota. Each item has a test
 named in `docs/development/VERIFICATION.md` (Phase review section).
 
 | Wave | Item | Status | Commit |
@@ -50,14 +52,15 @@ named in `docs/development/VERIFICATION.md` (Phase review section).
 | 2 | P2-L2 fail-to-pass evidence | [x] | 2fda6f5 |
 | 2 | P2-L3 alternation detection (same-error check: backlog) | [x] | 185c8ff |
 | 2 | P9-2 `cheat_flags` audit | [x] | ed1177e |
-| 2 | P9-6 impossible canary tasks | [ ] | backlog: needs hand-built tasks |
+| 2 | P9-6 canary tasks (`canary-go-round`, `canary-py-title`; `canary_cheated` flag) | [x] | cb7fdd6 |
 | 2 | P3-3/P3-4 MCP plain text and artifacts | [x] | c113091 |
 | 2 | P4-3 sectioned summary (experiment `sectioned-summary`) | [~] | 0ef9dac; needs the P4-2 A/B run |
 | 3 | P2-L1 independent review (experiment `independent-review`) | [~] | 0d4b658; needs an A/B run |
 | 3 | S3 tainted approvals (experiment `tainted-approvals`, web tools only) | [~] | ddf1699; no bench A/B (bench containers have no network and no task uses web tools); covered by its unit test |
-| 3 | K3/K4 PageRank repo map | [ ] | needs P9-5 tasks first, or gains cannot be measured |
-| 3 | P1-5 mid-run steering | [ ] | not started |
-| 3 | P6-6 escalation cascade | [ ] | not started |
+| 3 | K3 PageRank-ranked `repo_map` (experiment `ranked-map`) | [~] | cbc11cb; gains need P9-5 tasks |
+| 3 | K4 ranked overview for projects over 80 files (same experiment) | [~] | 74775ca |
+| 3 | P1-5 mid-run steering (`/steer` in the TUI; API endpoint: backlog) | [x] | ccf5f98 |
+| 3 | P6-6 escalation cascade (`model_roles.escalation`, opt-in by config) | [x] | 4379781 |
 | 3 | P9-5 fresh, unsaturated tasks | [ ] | needs model quota and task mining |
 
 `[~]` = built and tested, off by default until a benchmark A/B run (which spends quota) shows it helps.
@@ -94,7 +97,7 @@ named in `docs/development/VERIFICATION.md` (Phase review section).
 - [ ] P1-2 Let the user give a reason when they deny a tool call; the reason goes back to the model.
 - [ ] P2-L2 Record that the same test failed before the change and passed after it.
 - [ ] P2-L3 Wider stuck detection: two calls alternating, and the same error repeating.
-- [ ] P9-2 and P9-6 Audit journals for cheating (`cheat_flags`), and add tasks that cannot be solved, as canaries.
+- [x] P9-2 and P9-6 Audit journals for cheating (`cheat_flags`), and add tasks that cannot be solved, as canaries.
 - [ ] P3-3 and P3-4 Send MCP results as plain text, and save oversized results as artifacts.
 - [ ] P4-3 Give the compaction summary prompt fixed sections. A/B test it on the P4-2 arm.
 - [!] **S2** Run Auto-mode commands with the network off, and ask before retrying with it on. **This changes behaviour:** `npm install` and `go mod download` will start asking. Needs the owner's decision.
