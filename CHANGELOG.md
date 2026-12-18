@@ -26,6 +26,7 @@ Each entry lists user-visible changes; evidence for each is in
 - Approval prompts offer **r deny with reason**: the typed reason goes back to the model with the refused call ("Permission denied; … The user's reason: …"), so it can change course instead of guessing.
 - `goh run --output-schema FILE` checks the final reply against a JSON Schema. `run_finished` carries `structured_output`, or `output_error` with exit code 7. `run_finished` also carries `total_tokens`.
 - New experiment `sectioned-summary`: compaction summaries use fixed headings (goal and constraints, files changed with hashes, decisions, verified results, open failures, next step). It is off by default until the small-window arm A/B test shows it helps.
+- MCP results that are only text reach the model as that text, not the SDK's JSON wrapping. An oversized MCP result is saved whole as a session artifact that `read_artifact` can page through, instead of keeping only a 4 KB head.
 
 **Checks that count** (from the benchmark: 14 of 66 runs got a needless reminder)
 - A passing check chained after commands that changed files (`gofmt -w a.go && go test ./...`) now verifies

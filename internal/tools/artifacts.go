@@ -84,7 +84,7 @@ func decodeArtifact(raw json.RawMessage) (artifactArgs, error) {
 // session-local artifact that read_artifact can page through, and returns
 // its ID. kind names the producer ("fetch").
 func (e *Engine) SaveArtifact(kind, text string) (string, error) {
-	if kind != "fetch" {
+	if kind != "fetch" && kind != "mcp" {
 		return "", errors.New("unknown artifact kind")
 	}
 	if len(text) > maxArtifact {

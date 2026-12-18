@@ -289,7 +289,7 @@ func (s *Server) prompt(w http.ResponseWriter, r *http.Request) {
 	}
 	defer a.Tools.StopJobs() // background jobs end with the request
 	a.ExternalFactory = func() agent.External {
-		return mcpclient.ForAgent(mcpclient.New(s.config.MCP, store.Project, a.Permission), a.Ask != nil, a.AskForIntegration)
+		return mcpclient.ForAgent(mcpclient.WithArtifacts(mcpclient.New(s.config.MCP, store.Project, a.Permission), a.Tools.SaveArtifact), a.Ask != nil, a.AskForIntegration)
 	}
 	w.Header().Set("Content-Type", "application/x-ndjson")
 	controller := http.NewResponseController(w)
