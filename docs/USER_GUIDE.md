@@ -330,7 +330,7 @@ and, when `prices` are set, `cost_usd`.
 
 `--experiment NAME` (repeatable, or `"experiments": [...]` in the config) turns on a research
 prototype: `submission-evidence`, `recoverable-compression`, `retrieval-expansion` or
-`task-recitation`. All are off by
+`task-recitation` or `sectioned-summary` (compaction summaries under fixed headings). All are off by
 default; see [experiments](BENCHMARKS.md).
 
 `run_finished` carries `outcome` (`verified`, `unverified`, `no_changes`, `failed_verification`)

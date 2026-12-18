@@ -367,10 +367,14 @@ const (
 	// ExperimentTaskRecitation quotes the run's task back once before a
 	// long run finishes, to check each explicit requirement.
 	ExperimentTaskRecitation = "task-recitation"
+	// ExperimentSectionedSummary asks compaction summaries for fixed
+	// sections (goal, files, decisions, verified results, open failures,
+	// next step) instead of free form (phase review P4-3).
+	ExperimentSectionedSummary = "sectioned-summary"
 )
 
 // KnownExperiments lists the accepted experiment names.
-var KnownExperiments = []string{ExperimentSubmissionEvidence, ExperimentRecoverableCompression, ExperimentRetrievalExpansion, ExperimentTaskRecitation}
+var KnownExperiments = []string{ExperimentSubmissionEvidence, ExperimentRecoverableCompression, ExperimentRetrievalExpansion, ExperimentTaskRecitation, ExperimentSectionedSummary}
 
 // Experiment reports whether the named experiment is on.
 func (c Config) Experiment(name string) bool {

@@ -115,3 +115,27 @@ func TestRepeatedManualCompactIsNoOp(t *testing.T) {
 		}
 	}
 }
+
+// Phase review P4-3: the sectioned-summary experiment asks for fixed
+// sections; without it the free-form instruction is unchanged.
+func TestSectionedSummaryExperiment(t *testing.T) {
+	for _, on := range []bool{false, true} {
+		a := contextAgent(t)
+		a.Config.ContextWindow = 131072
+		if on {
+			a.Config.Experiments = []string{core.ExperimentSectionedSummary}
+		}
+		for _, m := range []core.Message{{Role: "user", Content: "fix parser"}, {Role: "assistant", Content: strings.Repeat("older investigation. ", 100)}, {Role: "user", Content: "verify"}, {Role: "assistant", Content: "one"}, {Role: "assistant", Content: "two"}} {
+			a.commit(m)
+		}
+		model := &summaryModel{summary: "state"}
+		a.Provider = model
+		if status, e := a.Compact(context.Background()); status != "completed" {
+			t.Fatal(status, e)
+		}
+		system := model.seen[0].Content
+		if got := strings.Contains(system, "## Next step"); got != on {
+			t.Fatalf("experiment %v: %q", on, system)
+		}
+	}
+}

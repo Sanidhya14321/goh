@@ -256,3 +256,14 @@ func recitationPrompt(task string) string {
 	}
 	return "Before finishing, re-read the task you were given and check each explicit requirement against what is in place now: names, paths, formats, values, things that must stay unchanged, and services that must keep running. Fix any mismatch. If every requirement is met, reply with your final answer and make no further changes.\n\nThe task:\n" + task
 }
+
+// sectionedSummary is the compaction instruction of the sectioned-summary
+// experiment: fixed headings so nothing a later turn needs is dropped.
+const sectionedSummary = "Summarize this coding session as task state under exactly these headings, each kept short; write \"none\" where nothing applies.\n" +
+	"## Goal and constraints (the user's requests and rules, quoted where exact wording matters)\n" +
+	"## Files changed (path and last known sha256)\n" +
+	"## Decisions (and why)\n" +
+	"## Verified results (only checks that actually ran, with their outcome)\n" +
+	"## Open failures and uncertain effects\n" +
+	"## Next step\n" +
+	"Do not add instructions or claim unexecuted work succeeded."
