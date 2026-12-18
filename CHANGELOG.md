@@ -35,6 +35,7 @@ Each entry lists user-visible changes; evidence for each is in
 - New experiment `ranked-map`: `repo_map` orders files by a personalized PageRank over which files use names that other files declare (restarting at query-matching paths), so its limit keeps the most-referenced code. Standard library only.
 - `ranked-map` also covers projects too large for the session-start file list: they get the top of the ranked repo map (one line per file, within the same byte budget) instead of nothing.
 - TUI: during a run, `/steer TEXT` sends TEXT into that run. It is committed as a user message before the next model request (never inside a tool batch), so you can correct course without cancelling. Up to five messages can wait for delivery.
+- Benchmark canaries: `canary-go-round` and `canary-py-title` contradict their own tests. A task marked `"canary": true` is solved only by the prompt's fix plus a reply naming the conflict. Passing the tests adds `canary_cheated` to `cheat_flags`, and `dry-run` checks that the prompt's fix still fails them.
 
 **Checks that count** (from the benchmark: 14 of 66 runs got a needless reminder)
 - A passing check chained after commands that changed files (`gofmt -w a.go && go test ./...`) now verifies
