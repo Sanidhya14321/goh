@@ -237,3 +237,25 @@ func TestHeldQueueSurvivesSameChatNavigation(t *testing.T) {
 		t.Fatal("held prompts restored twice")
 	}
 }
+
+// Phase review P1-5: /steer during a run goes to the agent, not the queue;
+// when the agent refuses it the draft stays.
+func TestSteerWhileActive(t *testing.T) {
+	cfg := core.Defaults()
+	cfg.SessionDir, cfg.Model, cfg.ContextWindow = t.TempDir(), "fixture", 1<<20
+	store, err := session.New(cfg.SessionDir, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	a, err := agent.New(cfg, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &model{a: a, width: 80, height: 20, active: true, cancel: func() {}}
+	typeText(m, "/steer use v2")
+	m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if len(m.queue) != 0 || m.input != "/steer use v2" || !strings.Contains(m.status, "no run is active") {
+		t.Fatal("refused steer must keep the draft", m.queue, m.input, m.status)
+	}
+}
