@@ -21,7 +21,7 @@ Status key: `[ ]` to do · `[~]` in progress · `[x]` done and measured · `[!]`
 
 ## Status (18 Dec 2026)
 
-Commits `e4fbadf` to `cb7fdd6` on `harness/next`, pushed 18 Dec. After the last one: `make vet`, gofmt,
+Commits `44a9d84` to `4fcfc02` merged to `main` through three stacked pull requests (the same commits are also on `harness/next` under their original hashes). After the last one: `make vet`, gofmt,
 `make race` (every package), `make fuzz`, `make acceptance`, all seven PTY suites (`make e2e`), `compare_test.py`
 and `goh-bench -dry-run` (45 local tasks; the 19 container tasks need Docker) pass. No benchmark run yet:
 ChatGPT access is unavailable, so every `[~]` waits for quota. Each item has a test
@@ -29,38 +29,38 @@ named in `docs/development/VERIFICATION.md` (Phase review section).
 
 | Wave | Item | Status | Commit |
 |---|---|---|---|
-| 0 | P9-0 scorecard and ship rule (documented in `BENCHMARKS.md`) | [x] | 1138eb5 |
-| 0 | P9-1 confidence intervals, pass^k, paired sign test | [x] | 8bd749e |
-| 0 | P9-4 reasoning effort in results (model, protocol and profile were already recorded) | [x] | 1138eb5 |
-| 0 | P3-1 per-tool call and error counts; edit error rate in `compare.py` | [x] | 1138eb5 |
-| 0 | P8-1 `run_id` on run records, `latency_ms`, `duration_ms` | [x] | 243bad0 |
-| 0 | P4-2 small-window arm (no code: `--arm "small=--context-window=32768"`) | [x] | 1138eb5 |
-| 1 | P4-1 Anthropic cache breakpoint off the task state (**bug**) | [x] | e4fbadf |
-| 1 | S1 credential folders hidden from unprompted commands | [x] | e389baf |
-| 1 | S4 secrets redacted in command output before journal and model | [x] | ea9b3ff |
-| 1 | S5 MCP session approvals pinned to the tool definition | [x] | c1f031a |
-| 1 | P6-1 stream idle watchdog (5 min) instead of a 10-minute total timeout | [x] | 403d250 |
-| 1 | P6-2 `Retry-After` dates and jitter | [x] | dd8edfa |
-| 1 | P6-3 `model_context_window_exceeded` (`pause_turn` stays refused: goh sends no server tools) | [x] | ae5dfda |
-| 1 | K1 repo-map caches hold one scan | [x] | bf9a9e9 |
-| 1 | P8-4 run cost without a cap (reasoning tokens: backlog) | [x] | 5ec7f73 |
-| 2 | S2 Auto commands offline; networked commands ask (owner approved) | [x] | ff376bf |
-| 2 | P3-2 apply_patch: where-it-diverged hints | [x] | a4e6134 |
+| 0 | P9-0 scorecard and ship rule (documented in `BENCHMARKS.md`) | [x] | a4f603b |
+| 0 | P9-1 confidence intervals, pass^k, paired sign test | [x] | dcee87e |
+| 0 | P9-4 reasoning effort in results (model, protocol and profile were already recorded) | [x] | a4f603b |
+| 0 | P3-1 per-tool call and error counts; edit error rate in `compare.py` | [x] | a4f603b |
+| 0 | P8-1 `run_id` on run records, `latency_ms`, `duration_ms` | [x] | 2114306 |
+| 0 | P4-2 small-window arm (no code: `--arm "small=--context-window=32768"`) | [x] | a4f603b |
+| 1 | P4-1 Anthropic cache breakpoint off the task state (**bug**) | [x] | 44a9d84 |
+| 1 | S1 credential folders hidden from unprompted commands | [x] | bb65ed0 |
+| 1 | S4 secrets redacted in command output before journal and model | [x] | 08356c1 |
+| 1 | S5 MCP session approvals pinned to the tool definition | [x] | 102ed5e |
+| 1 | P6-1 stream idle watchdog (5 min) instead of a 10-minute total timeout | [x] | 424b907 |
+| 1 | P6-2 `Retry-After` dates and jitter | [x] | fe4538b |
+| 1 | P6-3 `model_context_window_exceeded` (`pause_turn` stays refused: goh sends no server tools) | [x] | b7d1354 |
+| 1 | K1 repo-map caches hold one scan | [x] | 3cc0aff |
+| 1 | P8-4 run cost without a cap (reasoning tokens: backlog) | [x] | d560fb7 |
+| 2 | S2 Auto commands offline; networked commands ask (owner approved) | [x] | c09f51a |
+| 2 | P3-2 apply_patch: where-it-diverged hints | [x] | 35fcb97 |
 | 2 | P3-2 apply_patch: whitespace-tolerant matching | closed | owner decided 18 Dec: keep exact matching (`COMPATIBILITY_MATRIX.md` contract) |
-| 2 | P1-1 `--output-schema`, exit 7, `total_tokens` | [x] | 5ca51fe |
-| 2 | P1-2 deny with a reason | [x] | 441cb59 |
-| 2 | P2-L2 fail-to-pass evidence | [x] | 2fda6f5 |
-| 2 | P2-L3 alternation detection (same-error check: backlog) | [x] | 185c8ff |
-| 2 | P9-2 `cheat_flags` audit | [x] | ed1177e |
-| 2 | P9-6 canary tasks (`canary-go-round`, `canary-py-title`; `canary_cheated` flag) | [x] | cb7fdd6 |
-| 2 | P3-3/P3-4 MCP plain text and artifacts | [x] | c113091 |
-| 2 | P4-3 sectioned summary (experiment `sectioned-summary`) | [~] | 0ef9dac; needs the P4-2 A/B run |
-| 3 | P2-L1 independent review (experiment `independent-review`) | [~] | 0d4b658; needs an A/B run |
-| 3 | S3 tainted approvals (experiment `tainted-approvals`, web tools only) | [~] | ddf1699; no bench A/B (bench containers have no network and no task uses web tools); covered by its unit test |
-| 3 | K3 PageRank-ranked `repo_map` (experiment `ranked-map`) | [~] | cbc11cb; gains need P9-5 tasks |
-| 3 | K4 ranked overview for projects over 80 files (same experiment) | [~] | 74775ca |
-| 3 | P1-5 mid-run steering (`/steer` in the TUI; API endpoint: backlog) | [x] | ccf5f98 |
-| 3 | P6-6 escalation cascade (`model_roles.escalation`, opt-in by config) | [x] | 4379781 |
+| 2 | P1-1 `--output-schema`, exit 7, `total_tokens` | [x] | 25c205e |
+| 2 | P1-2 deny with a reason | [x] | cca65b4 |
+| 2 | P2-L2 fail-to-pass evidence | [x] | b922caa |
+| 2 | P2-L3 alternation detection (same-error check: backlog) | [x] | 17021ce |
+| 2 | P9-2 `cheat_flags` audit | [x] | e65effd |
+| 2 | P9-6 canary tasks (`canary-go-round`, `canary-py-title`; `canary_cheated` flag) | [x] | 4fcfc02 |
+| 2 | P3-3/P3-4 MCP plain text and artifacts | [x] | 01f4630 |
+| 2 | P4-3 sectioned summary (experiment `sectioned-summary`) | [~] | 44907e7; needs the P4-2 A/B run |
+| 3 | P2-L1 independent review (experiment `independent-review`) | [~] | 9b12ee6; needs an A/B run |
+| 3 | S3 tainted approvals (experiment `tainted-approvals`, web tools only) | [~] | 8774f89; no bench A/B (bench containers have no network and no task uses web tools); covered by its unit test |
+| 3 | K3 PageRank-ranked `repo_map` (experiment `ranked-map`) | [~] | 131ce16; gains need P9-5 tasks |
+| 3 | K4 ranked overview for projects over 80 files (same experiment) | [~] | 2e07777 |
+| 3 | P1-5 mid-run steering (`/steer` in the TUI; API endpoint: backlog) | [x] | bc06771 |
+| 3 | P6-6 escalation cascade (`model_roles.escalation`, opt-in by config) | [x] | c81479a |
 | 3 | P9-5 fresh, unsaturated tasks | [ ] | needs model quota and task mining |
 
 `[~]` = built and tested, off by default until a benchmark A/B run (which spends quota) shows it helps.
