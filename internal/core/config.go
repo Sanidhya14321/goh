@@ -182,6 +182,9 @@ type Config struct {
 	// Verify runs a check after a run that changed files, with bounded
 	// automatic repair attempts when it fails.
 	Verify *VerifyConfig `json:"verify,omitempty"`
+	// OutputSchema (goh run --output-schema) is a JSON Schema the final
+	// reply must satisfy; run_finished then carries structured_output.
+	OutputSchema json.RawMessage `json:"-"`
 	// CompletionCheck (default on) reminds the model once per run to check
 	// its file changes before finishing when nothing has checked them.
 	CompletionCheck *bool `json:"completion_check,omitempty"`

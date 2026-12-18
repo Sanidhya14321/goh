@@ -24,6 +24,7 @@ Each entry lists user-visible changes; evidence for each is in
 - `apply_patch` failures say where the context diverged: the line where the hunk's first context line occurs, plus the file's text and the patch's text at the first line that differs. If nothing matches, the error names that first line. Matching stays exact, as the compatibility matrix requires.
 - The loop guard also catches a model that alternates between two identical calls (A B A B A B). It asks, or stops a headless run, as it already does for three identical calls in a row.
 - Approval prompts offer **r deny with reason**: the typed reason goes back to the model with the refused call ("Permission denied; … The user's reason: …"), so it can change course instead of guessing.
+- `goh run --output-schema FILE` checks the final reply against a JSON Schema. `run_finished` carries `structured_output`, or `output_error` with exit code 7. `run_finished` also carries `total_tokens`.
 
 **Checks that count** (from the benchmark: 14 of 66 runs got a needless reminder)
 - A passing check chained after commands that changed files (`gofmt -w a.go && go test ./...`) now verifies
