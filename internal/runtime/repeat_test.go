@@ -126,3 +126,24 @@ func TestAlternatingCallsStopHeadlessRun(t *testing.T) {
 		t.Fatalf("ran %d calls before stopping", ok)
 	}
 }
+
+// Phase review P1-2: a denial's reason reaches the model with the result.
+func TestDeniedToolCarriesTheReason(t *testing.T) {
+	a, _ := testAgent(t)
+	a.Approve = func(context.Context, core.Permission) (core.Decision, error) {
+		return core.Decision{Reason: "use the Makefile target"}, nil
+	}
+	var seen string
+	turn := 0
+	a.Provider = modelFunc(func(_ context.Context, h []core.Message, _ []core.Tool, _ func(string)) (core.Reply, error) {
+		if turn++; turn == 1 {
+			return answer(toolCall("1", "shell", map[string]any{"command": "go build ./..."})), nil
+		}
+		seen = h[len(h)-1].Content
+		return answer(), nil
+	})
+	a.Run(context.Background(), "build")
+	if !strings.Contains(seen, "Permission denied") || !strings.Contains(seen, "use the Makefile target") {
+		t.Fatalf("%q", seen)
+	}
+}

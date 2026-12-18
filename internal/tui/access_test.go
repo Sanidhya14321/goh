@@ -65,3 +65,23 @@ func TestApprovalAllowAllRaisesAccess(t *testing.T) {
 		}
 	}
 }
+
+// Phase review P1-2: "r" denies with a typed reason, which the model gets.
+func TestApprovalDenyWithReason(t *testing.T) {
+	m := fuzzModel(t)
+	response := make(chan core.Decision, 1)
+	m.pending = &permissionMsg{request: core.Permission{Tool: "shell", Preview: "Command: rm -rf build"}, response: response}
+	if !strings.Contains(ansi.Strip(m.View().Content), "r deny with reason") {
+		t.Fatal("reason choice not offered")
+	}
+	m.Update(tea.KeyPressMsg{Code: 'r', Text: "r"})
+	for _, r := range "use make clean" {
+		m.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
+	}
+	m.Update(tea.KeyPressMsg{Code: tea.KeyBackspace})
+	m.Update(tea.KeyPressMsg{Code: 'n', Text: "n"}) // typed into the reason, not a deny
+	m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if d := <-response; d.Allow || d.Reason != "use make clean" {
+		t.Fatalf("decision %+v", d)
+	}
+}

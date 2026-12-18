@@ -67,6 +67,10 @@ type model struct {
 	// reviewHidden is set by the view when a pending approval or question
 	// has none of its content on screen; it cannot be answered unseen.
 	reviewHidden bool
+	// denying is set while the user types a reason for denying the pending
+	// request ("r"); denyReason is the text so far.
+	denying    bool
+	denyReason string
 	// reviewHeight is how many rows the last render gave a review body.
 	reviewHeight int
 	// reviewSeen is how many rows of the review body, from the top, have
@@ -686,6 +690,24 @@ func (m *model) Update(msg tea.Msg) (next tea.Model, command tea.Cmd) {
 			m.questionKey(v)
 			return m, nil
 		}
+		if m.pending != nil && m.denying {
+			switch key {
+			case "enter":
+				m.pending.response <- core.Decision{Reason: strings.TrimSpace(m.denyReason)}
+				m.pending, m.denying, m.denyReason = nil, false, ""
+			case "esc":
+				m.denying, m.denyReason = false, ""
+			case "backspace":
+				if r := []rune(m.denyReason); len(r) > 0 {
+					m.denyReason = string(r[:len(r)-1])
+				}
+			default:
+				if v.Text != "" && len(m.denyReason) < 2048 {
+					m.denyReason += Safe(v.Text)
+				}
+			}
+			return m, nil
+		}
 		if m.pending != nil {
 			page := max(1, m.reviewHeight)
 			switch strings.ToLower(key) {
@@ -729,6 +751,10 @@ func (m *model) Update(msg tea.Msg) (next tea.Model, command tea.Cmd) {
 			case "n", "esc":
 				m.pending.response <- core.Decision{}
 				m.pending = nil
+			case "r":
+				if !m.attached() {
+					m.denying, m.denyReason = true, ""
+				}
 			}
 			return m, nil
 		}
