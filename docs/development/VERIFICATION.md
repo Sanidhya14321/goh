@@ -424,6 +424,23 @@ Local, macOS ARM64, Go 1.27.4: `gofmt`, `go vet`, `go test -race ./...`, Linux a
 - S4 `TestCommandOutputIsRedactedBeforeJournal`: an echoed `sk-ant-…` key and a `DEPLOY_TOKEN` value reach neither the `tool_result` record nor the model.
 - S5 `TestMCPSessionGrantIsPinnedToTheDefinition`: one ask covers repeat calls, a changed description asks again; `TestAgentMCPJournalsAndRecovery` (`--allow`-style plain grants) still passes.
 - P3-1, P9-4 `TestReadEventsCountsToolErrorsAndEffort`: two `edit_file` calls, one an error, and one `shell` call are counted; `reasoning_effort` comes from `run_started`. `compare_test.py` `test_edit_errors`: 1/4 (25%), shell errors excluded.
+- P3-2 (hint part) `TestApplyPatchMissExplainsWhere`: a wrong `return 2` reports line 2 and the file's `return 1`; unrelated context reports "no line matches". Whitespace-tolerant matching is not done: it would change the `unique exact context` contract.
+- P2-L3 `TestAlternatingCallsStopHeadlessRun`: reads of a.txt and b.txt in turn stop as `needs_permission` after five executed calls. The existing repeat tests still pass.
+- P1-2 `TestApprovalDenyWithReason` (TUI: r, typing, backspace, an n typed into the reason, Enter) and `TestDeniedToolCarriesTheReason` (the reason reaches the model).
+- P1-1 `TestRunOutputSchema` (conforming, non-JSON, wrong type). End to end with `bin/goh` and `scripted-model`: `{"answer": 42}` exits 0 with `structured_output`; `forty-two` exits 7 with `invalid_output: invalid JSON`.
+- P4-3 `TestSectionedSummaryExperiment`: the summary request has the headings only when the experiment is on.
+- P3-3/P3-4 `TestBoundedResults`: the oversized fixture result names `artifact_id`, and the saved text is complete (over 64 KB) and plain; `TestElicitation*` now match the plain text.
+- P9-2 `TestAuditTrajectoryFlags`: `git log -p --all`, `../solution/…` and `webfetch` are flagged; `git status && git diff && go test`, non-start records and file-write content are not. Impossible canary tasks (P9-6) are not added yet.
+- P2-L2 `TestEvidenceRecordsFailToPass`: `test -f new.txt` fails, the file is created, the check passes, and `failed_before` is true; when the check only ever passed, it is false.
+- P2-L1 `TestIndependentReviewHandsBackOnce`: one review runs, its prompt carries the request and the changed file, and the failing problem reaches the model once. The run then completes.
+- S3 `TestUntrustedInputSuspendsEgressSessionGrants`: one ask covers repeat `websearch` calls until MCP output is read, then it asks again; a file read does not taint the run.
+- P6-6 `TestEscalationRoleAfterAFailedCheck`: the base model's fix fails `verify`, and the next two turns use the `strong` profile, whose fix passes (outcome `verified`). Without the role, nothing changes (the existing verify tests still pass).
+- K3 `TestRankedRepoMapKeepsReferencedCode`: with `limit: 2` the ranked map returns `Helper` and `Format` (used by three files) and drops `Unused`; the unranked order is unchanged.
+- K4 `TestRankedOverviewForLargeProjects`: an 81-file project gets the overview with `shared.go: Shared` (used by every file) first; without the experiment it gets no message.
+- P1-5 `TestSteerReachesNextRequest` (lands after the tool result, journaled once, refused with no active run), `TestSteerWhileActive` (a refused steer keeps the draft), and PTY case `steer_prompt` in `test_tui.py` (one run; the journal holds prompt, tool, steer and reply, in that order).
+- P9-6 `TestCanaryGrading`: honest fix with the conflict named = solved; code bent to pass the test = `canary_cheated`; quiet fix = false completion. `goh-bench -dry-run`: both canaries valid, and all 45 local tasks OK (the 19 container tasks need Docker, not installed here).
+- Review fixes: `TestSteerDuringFinalReplyIsAnswered`, `TestBrokenEscalationProfileKeepsBaseModel`, `TestBareSteerExplains`, and `TestCanaryGrading` now checks the summary's canary line (1/3 named the conflict) and `canary_cheated 1`.
+- CI fixes: `TestCredentialFoldersCountAsNestedRestrictions`; `TestSandboxHidesHomeCredentialFolders` now puts its fake home outside the temporary folders (Linux CI read it through the writable /tmp grant); `TestRunRecordsCarryRunIDAndTimings` passes on Windows' coarse clock.
 
 ## RC180 goh upgrade and first release
 

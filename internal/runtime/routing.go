@@ -163,7 +163,8 @@ func (a *Agent) recordUsage(purpose, model string, u *core.Usage, discarded bool
 	if discarded {
 		d["discarded"] = true
 	}
-	if latency > 0 {
+	if !discarded {
+		// Recorded even at 0: Windows' coarse clock can measure a fast reply as no time.
 		d["latency_ms"] = latency.Milliseconds()
 	}
 	return a.Store.Append("usage", d)

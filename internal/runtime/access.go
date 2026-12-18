@@ -247,10 +247,8 @@ func (a *Agent) confinedSandbox(folder string) (p *sandbox.Policy) {
 	defer func() {
 		// Unprompted commands never need a key: hiding these stops an
 		// injected instruction from reading one and sending it out.
-		if home, err := os.UserHomeDir(); err == nil && p != nil {
-			for _, d := range credentialDirs {
-				p.Protected = append(p.Protected, filepath.Join(home, d))
-			}
+		if p != nil {
+			p.Protected = append(p.Protected, credentialPaths()...)
 		}
 	}()
 	if root, ok := strings.CutPrefix(folder, readOnlyConfine); ok {
@@ -291,11 +289,24 @@ func (a *Agent) nestedRestrictions(folder string) []string {
 	c := a.Config
 	c.Sandbox = &core.SandboxConfig{Enabled: true}
 	if p := sandboxPolicy(c, folder); p != nil {
-		for _, d := range p.Protected {
+		for _, d := range append(p.Protected, credentialPaths()...) {
 			if rel, err := filepath.Rel(folder, d); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 				out = append(out, d)
 			}
 		}
+	}
+	return out
+}
+
+// credentialPaths are the credential folders in the user's home.
+func credentialPaths() []string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil
+	}
+	out := make([]string, len(credentialDirs))
+	for i, d := range credentialDirs {
+		out[i] = filepath.Join(home, d)
 	}
 	return out
 }

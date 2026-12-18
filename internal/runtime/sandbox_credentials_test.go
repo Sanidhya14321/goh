@@ -20,7 +20,17 @@ func TestSandboxHidesHomeCredentialFolders(t *testing.T) {
 	if !sandbox.Supported() {
 		t.Skip("no sandbox on this system")
 	}
-	home := testutil.TempDir(t)
+	// Not under the system temporary folder: sandboxed commands may write
+	// there, and Landlock's grants are unions, so a home inside it would stay
+	// readable on Linux.
+	home, err := os.MkdirTemp(".", "credhome-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(home) })
+	if home, err = filepath.Abs(home); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("HOME", home)
 	os.MkdirAll(filepath.Join(home, ".ssh"), 0o700)
 	os.WriteFile(filepath.Join(home, ".ssh", "id_ed25519"), []byte("CANARY-SSH"), 0o600)
@@ -46,6 +56,30 @@ func TestSandboxHidesHomeCredentialFolders(t *testing.T) {
 	for _, d := range sandboxPolicy(c, project).Protected {
 		if strings.HasSuffix(d, ".ssh") {
 			t.Fatal("approved commands lost ~/.ssh")
+		}
+	}
+}
+
+// Where the sandbox cannot hide a folder inside a writable one (Linux), a
+// project that contains the credential folders (goh started in ~) must ask
+// before auto commands, so they count as nested restrictions.
+func TestCredentialFoldersCountAsNestedRestrictions(t *testing.T) {
+	home := testutil.TempDir(t)
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // os.UserHomeDir on Windows
+	a := &Agent{Config: core.Defaults()}
+	found := false
+	for _, d := range a.nestedRestrictions(home) {
+		found = found || d == filepath.Join(home, ".ssh")
+	}
+	if !found {
+		t.Fatal("~/.ssh is not a nested restriction of ~")
+	}
+	if got := a.nestedRestrictions(filepath.Join(home, "work")); len(got) != 0 {
+		for _, d := range got {
+			if strings.HasPrefix(d, home+string(filepath.Separator)+".") {
+				t.Fatal("a project beside the credential folders is restricted:", got)
+			}
 		}
 	}
 }
