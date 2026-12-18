@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -267,3 +268,58 @@ const sectionedSummary = "Summarize this coding session as task state under exac
 	"## Open failures and uncertain effects\n" +
 	"## Next step\n" +
 	"Do not add instructions or claim unexecuted work succeeded."
+
+// --- independent-review --------------------------------------------------
+
+// reviewSchema is the verdict the reviewing child must return.
+const reviewSchema = `{"type":"object","properties":{"verdict":{"enum":["pass","fail"]},"problems":{"type":"array","items":{"type":"string","maxLength":1000},"maxItems":10}},"required":["verdict","problems"],"additionalProperties":false}`
+
+const reviewHandback = "[Automatic check: an independent review of your changes, not a new request] A reviewer that read the project found these problems. Fix the ones that are real, or say why they are wrong, then finish:\n"
+
+// needsReview: the experiment is on, this run changed files, and the review
+// has not run yet (it runs at most once, so it cannot loop).
+func (a *Agent) needsReview() bool {
+	return a.Config.Experiment(core.ExperimentIndependentReview) && !a.reviewed && (a.changedFiles || a.changeUnknown)
+}
+
+// independentReview asks a fresh read-only explore child, which has not seen
+// this conversation, whether the request is done; it returns the problems of
+// a failing verdict, or "" (pass, or the review could not run: a review
+// failure never blocks the run).
+func (a *Agent) independentReview(ctx context.Context) string {
+	var b strings.Builder
+	b.WriteString("You are an independent reviewer. Another agent says it finished this request:\n\n<request>\n")
+	b.WriteString(truncateRunes(a.runPrompt, 8000))
+	b.WriteString("\n</request>\n\nFiles it changed with its edit tools:")
+	for _, p := range a.changedPaths {
+		b.WriteString("\n- " + p)
+	}
+	if a.changeUnknown || len(a.changedPaths) == 0 {
+		b.WriteString("\n(commands may also have changed files)")
+	}
+	if a.evidence != nil {
+		fmt.Fprintf(&b, "\n\nLast passing check it ran: %s", a.evidence.Command)
+	}
+	b.WriteString("\n\nRead the changed files and the code they touch. Decide whether the request is fully and correctly done. " +
+		"Report only concrete problems you verified in the files (a missed requirement, a bug, a broken caller), not style. " +
+		`Reply with only JSON: {"verdict": "pass" or "fail", "problems": ["..."]}.`)
+	raw, err := json.Marshal(taskArguments{Type: "explore", Description: "independent review of the changes", Prompt: b.String(), OutputSchema: json.RawMessage(reviewSchema)})
+	if err != nil {
+		return ""
+	}
+	res := a.executeTask(ctx, raw)
+	var out struct {
+		Structured *struct {
+			Verdict  string   `json:"verdict"`
+			Problems []string `json:"problems"`
+		} `json:"structured_output"`
+	}
+	if res.Error || json.Unmarshal([]byte(res.Content), &out) != nil || out.Structured == nil || out.Structured.Verdict != "fail" || len(out.Structured.Problems) == 0 {
+		return ""
+	}
+	var p strings.Builder
+	for _, problem := range out.Structured.Problems {
+		p.WriteString("- " + problem + "\n")
+	}
+	return p.String()
+}
