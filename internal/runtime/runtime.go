@@ -987,6 +987,9 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 				}
 				if !d.Allow {
 					results[i] = tools.Result{Error: true, Content: "Permission denied; no operation executed"}
+					if reason := strings.TrimSpace(d.Reason); reason != "" {
+						results[i].Content += ". The user's reason: " + reason
+					}
 					if e := a.finish(c, results[i]); e != nil {
 						return "failed", e
 					}

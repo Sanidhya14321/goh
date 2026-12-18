@@ -139,5 +139,8 @@ func (m *model) approvalChoices(sep string) string {
 	if m.attached() {
 		return "y allow once on the server" + sep + "n / Esc deny"
 	}
-	return "y once" + sep + "s " + sessionScopeLabel(m.pending.request) + approvalAll(m.approvalAllShortcut(m.pending.request), sep) + sep + "n / Esc deny"
+	if m.denying {
+		return "Reason: " + m.denyReason + "▏" + sep + "Enter deny" + sep + "Esc back"
+	}
+	return "y once" + sep + "s " + sessionScopeLabel(m.pending.request) + approvalAll(m.approvalAllShortcut(m.pending.request), sep) + sep + "n / Esc deny" + sep + "r deny with reason"
 }
