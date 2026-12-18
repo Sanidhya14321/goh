@@ -44,7 +44,7 @@ named in `docs/development/VERIFICATION.md` (Phase review section).
 | 1 | P8-4 run cost without a cap (reasoning tokens: backlog) | [x] | 5ec7f73 |
 | 2 | S2 Auto commands offline; networked commands ask (owner approved) | [x] | ff376bf |
 | 2 | P3-2 apply_patch: where-it-diverged hints | [x] | a4e6134 |
-| 2 | P3-2 apply_patch: whitespace-tolerant matching | [!] | conflicts with the "unique exact context" contract in `COMPATIBILITY_MATRIX.md` |
+| 2 | P3-2 apply_patch: whitespace-tolerant matching | closed | owner decided 18 Dec: keep exact matching (`COMPATIBILITY_MATRIX.md` contract) |
 | 2 | P1-1 `--output-schema`, exit 7, `total_tokens` | [x] | 5ca51fe |
 | 2 | P1-2 deny with a reason | [x] | 441cb59 |
 | 2 | P2-L2 fail-to-pass evidence | [x] | 2fda6f5 |
@@ -54,7 +54,7 @@ named in `docs/development/VERIFICATION.md` (Phase review section).
 | 2 | P3-3/P3-4 MCP plain text and artifacts | [x] | c113091 |
 | 2 | P4-3 sectioned summary (experiment `sectioned-summary`) | [~] | 0ef9dac; needs the P4-2 A/B run |
 | 3 | P2-L1 independent review (experiment `independent-review`) | [~] | 0d4b658; needs an A/B run |
-| 3 | S3 tainted approvals (experiment `tainted-approvals`, web tools only) | [~] | ddf1699 |
+| 3 | S3 tainted approvals (experiment `tainted-approvals`, web tools only) | [~] | ddf1699; no bench A/B (bench containers have no network and no task uses web tools); covered by its unit test |
 | 3 | K3/K4 PageRank repo map | [ ] | needs P9-5 tasks first, or gains cannot be measured |
 | 3 | P1-5 mid-run steering | [ ] | not started |
 | 3 | P6-6 escalation cascade | [ ] | not started |
