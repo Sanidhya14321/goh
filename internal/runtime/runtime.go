@@ -1698,6 +1698,12 @@ func (a *Agent) endRun(ctx context.Context, status string, err error, started ti
 	if a.runCost > 0 {
 		d["cost_usd"] = a.runCost
 	}
+	if a.runTokens > 0 {
+		d["total_tokens"] = a.runTokens
+	}
+	if len(a.Config.OutputSchema) > 0 && status == "completed" {
+		a.checkOutputSchema(d)
+	}
 	if status == "completed" || a.verifyFailed {
 		d["outcome"] = a.outcome()
 		d["verification_detail"] = a.outcomeDetail()

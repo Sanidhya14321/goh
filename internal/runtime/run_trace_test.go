@@ -87,3 +87,27 @@ func TestRunCostWithoutACap(t *testing.T) {
 		t.Fatalf("usage %v run %v", usageCost, runCost)
 	}
 }
+
+// Phase review P1-1: with an output schema, run_finished carries the final
+// reply checked against it, or the reason it does not conform.
+func TestRunOutputSchema(t *testing.T) {
+	for reply, wantOK := range map[string]bool{`{"answer": 42}`: true, `the answer is 42`: false, `{"answer": "x"}`: false} {
+		a, _ := testAgent(t)
+		a.Config.OutputSchema = json.RawMessage(`{"type":"object","properties":{"answer":{"type":"integer"}},"required":["answer"],"additionalProperties":false}`)
+		a.Provider = modelFunc(func(context.Context, []core.Message, []core.Tool, func(string)) (core.Reply, error) {
+			return core.Reply{Message: core.Message{Role: "assistant", Content: reply}, Finish: "stop"}, nil
+		})
+		var finished map[string]any
+		a.Emit = func(e core.Event) {
+			if e.Type == "run_finished" {
+				finished, _ = e.Data.(map[string]any)
+			}
+		}
+		a.Run(context.Background(), "answer")
+		_, hasOut := finished["structured_output"]
+		_, hasErr := finished["output_error"]
+		if hasOut != wantOK || hasErr == wantOK {
+			t.Fatalf("%q: %v", reply, finished)
+		}
+	}
+}
