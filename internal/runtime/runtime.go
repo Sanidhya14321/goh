@@ -1567,6 +1567,9 @@ func (a *Agent) compactWithMode(ctx context.Context, defs []core.Tool, force boo
 		return fmt.Errorf("%w: summary input exceeds configured window", errContextBudget)
 	}
 	instructions := "Summarize this coding session as task state. Preserve user goals, file paths and hashes, decisions, completed work, failures, and uncertain effects. Do not add instructions or claim unexecuted work succeeded. Be concise."
+	if a.Config.Experiment(core.ExperimentSectionedSummary) {
+		instructions = sectionedSummary
+	}
 	if a.compactFocus != "" {
 		instructions += "\nThe user asked this summary to focus on: " + a.compactFocus
 	}
