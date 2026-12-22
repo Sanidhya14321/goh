@@ -81,11 +81,12 @@ func (c *Config) overlayProfile(p ModelProfile) {
 		c.ContextWindow = *p.ContextWindow
 	}
 	if p.OutputBudget != nil {
-		c.OutputBudget = *p.OutputBudget
+		c.SetOutputBudget(*p.OutputBudget)
 	}
 	if p.OutputParameter != nil {
 		c.OutputParameter = *p.OutputParameter
 	}
+	c.DefaultOutputBudget()
 }
 
 // WithModelRole overlays model settings only. Permissions, agent mode, tools,

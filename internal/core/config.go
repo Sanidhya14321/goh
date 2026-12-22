@@ -220,22 +220,24 @@ type Config struct {
 	// "*" passes the whole environment.
 	EnvPassthrough []string `json:"env_passthrough,omitempty"`
 	// FormatterAuto adds installed well-known formatters (see knownFormatters).
-	FormatterAuto   bool                     `json:"formatter_auto,omitempty"`
-	Commands        map[string]CommandConfig `json:"commands,omitempty"`
-	Endpoint        string                   `json:"endpoint"`
-	BaseURL         string                   `json:"base_url,omitempty"`
-	Model           string                   `json:"model"`
-	APIKeyEnv       string                   `json:"api_key_env"`
-	ContextWindow   int                      `json:"context_window"`
-	OutputBudget    int                      `json:"output_budget"`
-	OutputParameter string                   `json:"output_parameter"`
-	MaxTurns        int                      `json:"max_turns"`
-	SessionDir      string                   `json:"session_dir"`
-	MCP             map[string]MCPConfig     `json:"mcp,omitempty"`
-	Profile         string                   `json:"profile,omitempty"`
-	Agent           string                   `json:"agent,omitempty"`
-	Profiles        map[string]ModelProfile  `json:"profiles,omitempty"`
-	Agents          map[string]AgentProfile  `json:"agents,omitempty"`
+	FormatterAuto bool                     `json:"formatter_auto,omitempty"`
+	Commands      map[string]CommandConfig `json:"commands,omitempty"`
+	Endpoint      string                   `json:"endpoint"`
+	BaseURL       string                   `json:"base_url,omitempty"`
+	Model         string                   `json:"model"`
+	APIKeyEnv     string                   `json:"api_key_env"`
+	ContextWindow int                      `json:"context_window"`
+	OutputBudget  int                      `json:"output_budget"`
+	// OutputBudgetSet records that OutputBudget was chosen, not defaulted.
+	OutputBudgetSet bool                    `json:"-"`
+	OutputParameter string                  `json:"output_parameter"`
+	MaxTurns        int                     `json:"max_turns"`
+	SessionDir      string                  `json:"session_dir"`
+	MCP             map[string]MCPConfig    `json:"mcp,omitempty"`
+	Profile         string                  `json:"profile,omitempty"`
+	Agent           string                  `json:"agent,omitempty"`
+	Profiles        map[string]ModelProfile `json:"profiles,omitempty"`
+	Agents          map[string]AgentProfile `json:"agents,omitempty"`
 	// Provider names the saved provider the user last selected; its route
 	// is copied to the top-level fields above. It only tells the provider
 	// registry which of several identical-looking providers is active and
@@ -252,6 +254,26 @@ type Config struct {
 func Defaults() Config {
 	home, _ := os.UserHomeDir()
 	return Config{OutputBudget: 4096, OutputParameter: "max_tokens", MaxTurns: 64, SessionDir: filepath.Join(home, ".local", "state", "independent-harness", "sessions")}
+}
+
+// SetOutputBudget records a chosen output budget, which defaults never change.
+func (c *Config) SetOutputBudget(n int) { c.OutputBudget, c.OutputBudgetSet = n, true }
+
+// DefaultOutputBudget sizes an unset output budget for the selected route.
+// Current Claude models think by default and thinking counts toward max_tokens,
+// so 4096 cuts off ordinary file writes there; other routes keep the small
+// default because some providers charge it against a per-minute token cap.
+func (c *Config) DefaultOutputBudget() {
+	if c.OutputBudgetSet {
+		return
+	}
+	c.OutputBudget = Defaults().OutputBudget
+	if c.EffectiveProtocol() == "anthropic_messages" {
+		c.OutputBudget = 16000
+		if c.ContextWindow > 0 {
+			c.OutputBudget = max(4096, min(16000, c.ContextWindow/4))
+		}
+	}
 }
 func UserConfigPath() (string, error) {
 	base, err := os.UserConfigDir()
@@ -343,7 +365,9 @@ func DecodeConfig(raw string) (Config, error) {
 		} else {
 			c.Snapshots = true
 		}
+		_, c.OutputBudgetSet = keys["output_budget"]
 	}
+	c.DefaultOutputBudget()
 	return c, nil
 }
 

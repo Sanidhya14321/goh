@@ -150,3 +150,28 @@ func TestTaskStateKeepsRequestPrefixStable(t *testing.T) {
 		t.Fatal("task state inserted before a pending tool result")
 	}
 }
+
+// Claude's thinking blocks break when a message before them disappears, so the
+// per-request task state is left out while the todo tool's result shows it.
+func TestClaudeTaskStateIsNotRepeatedWhileVisible(t *testing.T) {
+	a := contextAgent(t)
+	r := a.executeTodos(context.Background(), json.RawMessage(`{"todos":[{"content":"fix <parser> & test","status":"in_progress","priority":"high"}]}`))
+	if r.Error {
+		t.Fatal(r.Content)
+	}
+	b, _ := json.Marshal(r)
+	call := core.Call{ID: "c1", Type: "function"}
+	call.Function.Name, call.Function.Arguments = "todowrite", "{}"
+	history := []core.Message{{Role: "system", Content: "s"}, {Role: "user", Content: "go"}, {Role: "assistant", ToolCalls: []core.Call{call}}, {Role: "tool", ToolCallID: "c1", Content: string(b)}}
+	state := func(h []core.Message) bool { h = a.withTaskContext(h); return h[len(h)-1].Volatile }
+	if !state(history) {
+		t.Fatal("other providers keep the trailing state")
+	}
+	a.Config.Protocol = "anthropic_messages"
+	if state(history) {
+		t.Fatal("Claude request repeats a visible task list")
+	}
+	if !state(history[:2]) {
+		t.Fatal("a list compacted out of the history must be sent")
+	}
+}

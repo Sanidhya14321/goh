@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -26,6 +27,13 @@ func rejectsParam(r io.Reader, param string) bool {
 	}
 	return json.Unmarshal(data, &envelope) == nil && envelope.Error.Param == param &&
 		(envelope.Error.Code == "unsupported_parameter" || envelope.Error.Code == "unknown_parameter")
+}
+
+// rejectsThinking reports a 400 for a thinking block replayed after the
+// conversation before it changed.
+func rejectsThinking(r io.Reader) bool {
+	data, _ := io.ReadAll(io.LimitReader(r, 4096))
+	return bytes.Contains(data, []byte("bound to a different conversation"))
 }
 
 // Some compatible endpoints return a complete JSON reply even when streaming

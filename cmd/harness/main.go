@@ -529,7 +529,7 @@ func runCommand(args []string, skipChooser bool, notice, draft string) error {
 		case "context-window":
 			c.ContextWindow = *window
 		case "output-budget":
-			c.OutputBudget = *output
+			c.SetOutputBudget(*output)
 		case "reasoning-effort":
 			c.ReasoningEffort = strings.ToLower(*effort)
 			if c.ReasoningEffort == "off" {
@@ -560,6 +560,7 @@ func runCommand(args []string, skipChooser bool, notice, draft string) error {
 			c.Experiments = append(c.Experiments, experiments...)
 		}
 	})
+	c.DefaultOutputBudget() // --context-window can change what fits
 
 	if *sessionDir != "" {
 		c.SessionDir = *sessionDir
