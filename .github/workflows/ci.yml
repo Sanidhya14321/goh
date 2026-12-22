@@ -67,6 +67,7 @@ jobs:
       - run: python3 scripts/e2e/test_attach.py
       - run: python3 scripts/e2e/test_resume_setup.py
       - run: python3 scripts/e2e/test_salvage.py
+      - run: python3 scripts/e2e/test_stress.py --runs 8
   attach-race:
     # The attached chat with a race-instrumented goh, against the scripted
     # local model: fails on a nonzero attached or server exit, or on any

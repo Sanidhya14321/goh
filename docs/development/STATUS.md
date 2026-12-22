@@ -19,7 +19,7 @@ API through `webfetch`, and a stdio MCP tool, in real-world prompts (see the end
 
 These paths have deterministic tests but no live run yet:
 
-- Anthropic extended thinking and API-key model lists (no Anthropic key by decision; Claude subscriptions cannot be used);
+- the whole Anthropic route, including extended thinking and API-key model lists (no Anthropic key yet; Claude subscriptions cannot be used). `bench/claude-haiku.json` is ready for the first live run;
 - editor clients other than the ACP fixture.
 
 ## Platform coverage

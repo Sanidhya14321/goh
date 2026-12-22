@@ -129,7 +129,7 @@ key, use `openai_responses` instead.
 
 - **Chat Completions** sends the key as a bearer token. It accepts a non-streaming JSON reply and
   retries once without `stream_options` if the endpoint rejects that field.
-- **Anthropic Messages** sends `x-api-key`; `max_tokens` comes from `output_budget`. Prompt-cache
+- **Anthropic Messages** sends `x-api-key`; `max_tokens` comes from `output_budget` (default 16,000 here, 4,096 on other protocols). Prompt-cache
   breakpoints are set automatically; set `"disable_prompt_cache": true` if a gateway rejects
   `cache_control`.
 - Redirects are refused. HTTP failures are classified and redacted. Retries happen only before a
@@ -201,7 +201,7 @@ model list goes back to the picker, and a failed step is explained there.
   fails, is cancelled or stops for input, queued prompts return to the composer.
 - During a run, `/steer TEXT` and Enter sends TEXT into that run instead: it reaches the model before
   its next request (after the current tool calls finish) and is saved in the session like any message.
-  Local sessions only; not while attached to `goh serve`.
+  It also works while attached to `goh serve`.
 - Left/Right, Home/End, Ctrl+A/Ctrl+E, Ctrl+W (delete word), Ctrl+U (clear).
 - Up/Down move through lines, then through prompt history.
 - Tab completes slash commands, including configured custom commands.
@@ -1034,6 +1034,7 @@ request.
 | `GET /v1/sessions?limit=100&after=...` | List sessions; use `next_after` as the cursor |
 | `POST /v1/sessions/{id}/run` `{"prompt": "..."}` | Stream NDJSON; returns `X-Harness-Run-ID` |
 | `POST /v1/runs/{run}/inputs/{input}` | Answer a pending permission or question (204) |
+| `POST /v1/runs/{run}/steer` `{"prompt": "..."}` | Send a message into the active run, before its next model request (202; 409 when five are waiting) |
 | `POST /v1/runs/{run}/cancel` | Request cancellation (202) |
 
 Each NDJSON line has an `event` (same schema as `goh run --format json`) or an `input` challenge.
