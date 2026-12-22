@@ -312,3 +312,36 @@ func TestRejectedAnswerIsAskedAgain(t *testing.T) {
 		t.Fatalf("status %q asked %d replies %d err %v", status, asked, replies.Load(), err)
 	}
 }
+
+// A message steered through the server reaches the running session's next
+// model request and its journal.
+func TestSteerReachesTheRunningSession(t *testing.T) {
+	client, info := server(t)
+	if err := client.Steer("too early"); err == nil {
+		t.Fatal("steered without a run")
+	}
+	ctx := context.Background()
+	id, err := client.Create(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var steered error
+	delivered := false
+	status, err := client.Run(ctx, id, "write", false, Handlers{
+		Emit: func(e core.Event) { delivered = delivered || e.Type == "steering_delivered" },
+		Approve: func(context.Context, core.Permission) (core.Decision, error) {
+			steered = client.Steer("use tabs")
+			return core.Decision{Allow: true}, nil
+		},
+	})
+	if status != "completed" || err != nil || steered != nil || !delivered {
+		t.Fatalf("status %s err %v steer %v delivered %v", status, err, steered, delivered)
+	}
+	b, _ := os.ReadFile(filepath.Join(info.SessionDir, id+".jsonl"))
+	if !strings.Contains(string(b), "use tabs") {
+		t.Fatal("steering text not journaled")
+	}
+	if err := client.Steer("too late"); err == nil {
+		t.Fatal("steered after the run ended")
+	}
+}

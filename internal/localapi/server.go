@@ -35,6 +35,7 @@ type Server struct {
 }
 
 type run struct {
+	steer  func(string) error
 	id     string
 	cancel context.CancelFunc
 	input  *pendingInput
@@ -85,6 +86,7 @@ func New(config core.Config, project, token string) (*Server, error) {
 	s.routes.HandleFunc("POST /v1/sessions", s.create)
 	s.routes.HandleFunc("POST /v1/sessions/{session}/run", s.prompt)
 	s.routes.HandleFunc("POST /v1/runs/{run}/inputs/{input}", s.submit)
+	s.routes.HandleFunc("POST /v1/runs/{run}/steer", s.steer)
 	s.routes.HandleFunc("POST /v1/runs/{run}/cancel", s.cancel)
 	return s, nil
 }
@@ -316,7 +318,7 @@ func (s *Server) prompt(w http.ResponseWriter, r *http.Request) {
 	a.Emit = func(event core.Event) {
 		if event.Sequence == 1 {
 			s.mu.Lock()
-			current.id = event.RunID
+			current.id, current.steer = event.RunID, a.Steer
 			s.mu.Unlock()
 			w.Header().Set("X-Harness-Run-ID", event.RunID)
 		}
@@ -404,6 +406,36 @@ func (s *Server) deliver(runID, inputID string, reply inputReply) (int, string) 
 	current.input = nil
 	pending.reply <- reply
 	return http.StatusNoContent, ""
+}
+
+// steer sends a message into the active run, delivered before its next
+// model request.
+func (s *Server) steer(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Prompt string `json:"prompt"`
+	}
+	if !decode(w, r, &request, 512<<10) {
+		return
+	}
+	if strings.TrimSpace(request.Prompt) == "" || len(request.Prompt) > 64<<10 {
+		problem(w, http.StatusBadRequest, "prompt must be nonempty and at most 64 KiB")
+		return
+	}
+	s.mu.Lock()
+	var steer func(string) error
+	if s.active != nil && s.active.id == r.PathValue("run") {
+		steer = s.active.steer
+	}
+	s.mu.Unlock()
+	if steer == nil {
+		problem(w, http.StatusNotFound, "run is no longer active")
+		return
+	}
+	if err := steer(request.Prompt); err != nil {
+		problem(w, http.StatusConflict, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusAccepted)
 }
 
 func (s *Server) cancel(w http.ResponseWriter, r *http.Request) {
