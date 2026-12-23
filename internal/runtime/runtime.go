@@ -152,6 +152,7 @@ type Agent struct {
 	// this run resent after a provider stated its per-request cap.
 	bytesPerToken     float64
 	anchor            tokenAnchor
+	counted           tokenAnchor // the history up to the last reply, as the provider counted it
 	capAdapts         int
 	verifyFailed      bool
 	completionChecked bool
@@ -880,6 +881,7 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 		if e = a.commit(reply.Message); e != nil {
 			return "failed", e
 		}
+		a.countReply(history, defs, reply)
 		a.event("assistant_completed", a.completedData(reply))
 		if len(reply.Message.ToolCalls) == 0 {
 			if a.toolCalls > 0 || a.Tools != nil && a.Tools.HasJobs() {
@@ -1589,7 +1591,7 @@ func (a *Agent) compactWithMode(ctx context.Context, defs []core.Tool, force boo
 			if e := a.Store.Append("context_compacted", d); e != nil {
 				return e
 			}
-			a.History = view
+			a.History, a.counted = view, tokenAnchor{}
 			a.event("context_compacted", map[string]any{"before": used, "after": size, "manual": false, "method": "large_result_excerpt", "shrunk": shrunk})
 			return nil
 		}
@@ -1648,7 +1650,7 @@ func (a *Agent) compactWithMode(ctx context.Context, defs []core.Tool, force boo
 				if e := a.Store.Append("context_compacted", d); e != nil {
 					return e
 				}
-				a.History = view
+				a.History, a.counted = view, tokenAnchor{}
 				a.event("context_compacted", map[string]any{"before": used, "after": size, "manual": false, "method": method, "masked": masked})
 				return nil
 			}
@@ -1757,7 +1759,7 @@ func (a *Agent) compactWithMode(ctx context.Context, defs []core.Tool, force boo
 	if e = a.Store.Append("context_compacted", d); e != nil {
 		return e
 	}
-	a.History = next
+	a.History, a.counted = next, tokenAnchor{}
 	a.event("context_compacted", map[string]any{"before": used, "after": nextSize, "manual": force})
 	return nil
 }

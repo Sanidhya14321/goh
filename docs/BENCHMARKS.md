@@ -173,11 +173,19 @@ Thinking on (`medium`, 8,192-token replies, round 4 code, those six tasks, 2 att
 baseline with thinking off (-0.4, -6.5 to +5.2). 9 of its 12 runs ended as `failed` on an empty reply after the files were
 written, because the model left its closing words in its thinking; goh now asks again.
 
-With that fix and thinking on, all ten tuning tasks (2 attempts) scored 25.6%, 0 passed: +7.4 (+0.1 to +14.9) against the
-baseline and +7.6 (-0.6 to +16.8) against round 4, both with thinking off. Thinking and the reply limit changed too, so this
-is not a goh gain, and two attempts are too few to call it proven. It cost $1.15 per 100 tasks and 252 s per task
-(174,348 / 14,314 tokens); 80% finished. No run failed on an empty reply: goh asked again 15 times, the model closed the
-run 13 times and went on working twice. Of the four unfinished runs, three hit the time limit and one repeated a call.
+With that fix, all ten tuning tasks were run with thinking on, and so was the goh from before round 1:
+
+| Thinking on, 8,192-token replies | Attempts | Score | Finished by itself | Said `verified` but failed | Tokens per task, in / out | Cost per 100 tasks | Time per task |
+|---|---|---|---|---|---|---|---|
+| Baseline goh | 2 | 15.8% | 20% | 0% | 66,351 / 9,557 | $0.67 | 163 s |
+| Rounds 2 to 4 + empty-reply fix (round 5) | 4 | 21.1% | 78% | 2% | 174,618 / 14,530 | $1.17 | 257 s |
+
+No run passed. The score difference is not proven (+5.2, -1.5 to +12.4); finishing is far better, since 9 of the baseline's 20 runs
+failed on an empty reply and 5 on a cut-off one. Round 5 is +2.9 (-2.9 to +9.3) against the thinking-off baseline; its first two
+attempts alone had shown +7.4, which the next two did not repeat.
+
+One round 5 run ended as out of context with 12,000 of 32,768 tokens used. goh had learned a bytes-per-token ratio from small, dense
+tables and applied it to a 30 KB script the model then wrote. It now uses the provider's own count for replies.
 
 ## Running
 
