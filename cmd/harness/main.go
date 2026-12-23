@@ -815,7 +815,7 @@ func runCommand(args []string, skipChooser bool, notice, draft string) error {
 					fmt.Fprintf(os.Stderr, "A headless run cannot ask. Rerun with --allow %s, or use goh chat to approve interactively.\n", tui.Safe(pendingPermission.Tool))
 				}
 				if d, ok := e.Data.(map[string]any); ok && d["outcome"] == agent.OutcomeUnverified {
-					fmt.Fprintln(os.Stderr, "Note: files were changed but no check (test or build command) succeeded afterwards.")
+					fmt.Fprintln(os.Stderr, "Note: files were changed but no test or other check of what they do succeeded afterwards (a build or lint alone does not count).")
 				}
 				if d, ok := e.Data.(map[string]any); ok {
 					if line := verificationFailureText(d); line != "" {

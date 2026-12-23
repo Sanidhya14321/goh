@@ -87,6 +87,50 @@ func TestRunOutcomes(t *testing.T) {
 	}
 }
 
+// A build, lint or type check shows the code compiles, not that it works: a
+// benchmark run called two wrong fixes verified on "go build" alone.
+func TestBuildAloneIsNotVerification(t *testing.T) {
+	testutil.RequireUnixShell(t)
+	for name, tc := range map[string]struct {
+		after     string // the model's answer to the reminder
+		want      string
+		wantCheck string
+	}{
+		"build only":        {"", OutcomeUnverified, "build"},
+		"tests on reminder": {stubGo + "go test ./...", OutcomeVerified, "test"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a, root := testAgent(t)
+			writeStubGo(t, root)
+			a.Config.CompletionCheck = nil
+			a.Grants["create_file"], a.Grants["shell"] = true, true
+			reminders, turn := 0, 0
+			a.Provider = modelFunc(func(_ context.Context, h []core.Message, _ []core.Tool, _ func(string)) (core.Reply, error) {
+				turn++
+				if last := h[len(h)-1]; last.Role == "user" && last.Content == buildOnlyCheckPrompt {
+					reminders++
+					if tc.after != "" {
+						return answer(toolCall("t", "shell", map[string]any{"command": tc.after})), nil
+					}
+				}
+				switch turn {
+				case 1:
+					return answer(toolCall("c", "create_file", map[string]any{"path": "fix.go", "content": "package fix\n"})), nil
+				case 2:
+					return answer(toolCall("b", "shell", map[string]any{"command": stubGo + "go build ./..."})), nil
+				}
+				return answer(), nil
+			})
+			if status, err := a.Run(context.Background(), "go"); status != "completed" {
+				t.Fatal(status, err)
+			}
+			if got := lastOutcome(t, a); got != tc.want || reminders != 1 || a.evidence == nil || a.evidence.Kind != tc.wantCheck {
+				t.Fatalf("outcome %s want %s, reminders %d, evidence %+v", got, tc.want, reminders, a.evidence)
+			}
+		})
+	}
+}
+
 // C2: a run that changed files without a passing check is reminded once to
 // check before finishing; a run that checked is not.
 func TestCompletionCheck(t *testing.T) {
@@ -226,7 +270,7 @@ func TestCompletionCheckSelectedTests(t *testing.T) {
 		"selected then full":   {[]string{stubGo + "go test -run TestAdd ./...", stubGo + "go test ./..."}, 0},
 		"full only":            {[]string{stubGo + "go test ./..."}, 0},
 		"build after selected": {[]string{stubGo + "go test -run TestAdd ./...", stubGo + "go build ./..."}, 1},
-		"non-test check":       {[]string{stubGo + "go build ./..."}, 0},
+		"full then build":      {[]string{stubGo + "go test ./...", stubGo + "go build ./..."}, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			a, root := testAgent(t)

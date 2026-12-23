@@ -41,6 +41,7 @@ type runResult struct {
 	Command   string // the check behind the outcome
 	ExitCode  *int
 	Source    string
+	Kind      string
 }
 
 func parseRunResult(e core.Event) runResult {
@@ -55,13 +56,14 @@ func parseRunResult(e core.Event) runResult {
 				Source   string `json:"source"`
 				Command  string `json:"command"`
 				ExitCode *int   `json:"exit_code"`
+				Kind     string `json:"kind"`
 			} `json:"evidence"`
 		} `json:"verification_detail"`
 	}
 	json.Unmarshal(b, &d)
 	r := runResult{RunID: e.RunID, Status: d.Status, Outcome: d.Outcome, Operation: d.Operation, Tracking: d.Detail.ChangeTracking}
 	if ev := d.Detail.Evidence; ev != nil {
-		r.Command, r.ExitCode, r.Source = ev.Command, ev.ExitCode, ev.Source
+		r.Command, r.ExitCode, r.Source, r.Kind = ev.Command, ev.ExitCode, ev.Source, ev.Kind
 	}
 	return r
 }
@@ -98,6 +100,9 @@ func (r *runResult) label() string {
 	case "unverified":
 		if r.Tracking == "unknown" {
 			return "completed · unverified (changes could not be tracked)"
+		}
+		if r.Kind == "build" {
+			return "completed · unverified: only a build or lint passed, nothing tested it"
 		}
 		return "completed · unverified: no check passed after the changes"
 	case "no_changes":

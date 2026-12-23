@@ -6,6 +6,10 @@ Each entry lists user-visible changes; evidence for each is in
 
 ## Unreleased
 
+**Verified means tested**
+- **Changed:** a build, lint or type check alone no longer ends a run as `verified`. It is `unverified`, with the build still recorded as evidence, and the model is reminded once to test the change. In a benchmark, two wrong fixes were called verified on `go build` alone. A project whose only check is a build can set `verify.command`.
+- `make check`, `mvn verify`, `mvn package`, `gradle check` and `gradle build` count as test runs, unless told to skip tests (`-DskipTests`, `-x test`).
+
 **Current Claude models and the local API**
 - Claude 5.x: a run that used the task list no longer dies with HTTP 400. These models refuse a replayed thinking block once the conversation before it changed, and goh's per-request task state changed it every turn. The state is now left out while the todo tool's own result still shows it; if anything else changes the history (compaction, project files read again on resume), goh resends once without the old thinking.
 - **Changed default:** on `anthropic_messages`, an unset `output_budget` is 16,000 tokens (a quarter of the context window if that is smaller, never under 4,096). Current Claude models think by default and thinking counts toward the limit, so 4,096 cut off ordinary file writes. An explicit value and other protocols are unchanged.

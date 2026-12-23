@@ -149,3 +149,11 @@ func TestOutcomeColors(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildOnlyStatusLine(t *testing.T) {
+	r := parseRunResult(core.Event{Data: map[string]any{"status": "completed", "outcome": "unverified",
+		"verification_detail": map[string]any{"evidence": map[string]any{"kind": "build", "command": "go build ./..."}}}})
+	if got := r.label(); got != "completed · unverified: only a build or lint passed, nothing tested it" {
+		t.Fatal(got)
+	}
+}

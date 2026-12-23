@@ -341,10 +341,11 @@ and, additively, `verification_detail`: `change_tracking` (`known`, or `unknown`
 is too large or unreadable to fingerprint; the configured verifier then runs after any command
 that may write) and `evidence` (the check behind the outcome: `source` `shell` or `configured`,
 `command`, `kind` `test`/`build`/`assert`/`run`/`custom`, `scope`, `passed`, `exit_code`,
-`revision`). Only a recognized check counts as verification: a test runner, build, lint or type
-check, an explicit assertion, or running the program, judged by the program each part of the
+`revision`). Only a recognized check counts as verification: a test runner, an explicit assertion,
+or running the program, judged by the program each part of the
 command runs (so `echo "go test"` is not a test), and a test run whose output says it ran no tests
-does not count. `pwd`, `ls` or `git status` do not. The configured verifier runs as a journaled
+does not count. A build, lint or type check alone leaves the run `unverified`: it is recorded as
+`evidence` of kind `build`, but shows only that the code compiles. `pwd`, `ls` or `git status` are not checks. The configured verifier runs as a journaled
 effect: if it is interrupted or its cleanup is uncertain, the run stops and the next one needs
 `--acknowledge-uncertain`. A verifier that changes files is run once more on its own result; if it
 changes files again, the outcome is `unverified`.
@@ -588,7 +589,7 @@ approval prompt). On failure, its output goes back to the model, up to `repair_a
 per run.
 
 Without `verify`, a run that changed files is reminded once before it finishes when: no check
-passed after the last change; the passing checks used a fake, mock or stub the model wrote; or the
+passed after the last change; only a build, lint or type check did; the passing checks used a fake, mock or stub the model wrote; or the
 only passing tests were picked by name (`go test -run`, `pytest -k` or `::`, `jest -t`,
 `cargo test NAME` and similar), in which case it is asked to run the full tests of what it changed.
 `"completion_check": false` turns the reminder off.

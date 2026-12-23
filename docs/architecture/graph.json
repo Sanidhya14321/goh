@@ -2697,7 +2697,7 @@
     "method markChanged",
     "method trackOutcome"
    ],
-   "lines": 527,
+   "lines": 538,
    "uses": [
     "internal/core",
     "internal/tools"
@@ -3207,7 +3207,7 @@
     "internal/runtime/user_shell.go",
     "internal/runtime/verify.go"
    ],
-   "lines": 8320,
+   "lines": 8331,
    "fan_out": 16,
    "fan_in": 4
   },
@@ -4784,7 +4784,7 @@
     "method failureLine",
     "method restoreLastRun"
    ],
-   "lines": 136,
+   "lines": 141,
    "uses": [
     "internal/core",
     "internal/session"
@@ -5132,7 +5132,7 @@
     "internal/tui/tui.go",
     "internal/tui/workspace.go"
    ],
-   "lines": 10554,
+   "lines": 10559,
    "fan_out": 11,
    "fan_in": 1
   },

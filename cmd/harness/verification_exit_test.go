@@ -112,7 +112,7 @@ func TestHeadlessVerificationSlice(t *testing.T) {
 			if tc.wantExit == exitFailedVerification && !strings.Contains(stderr, "Verification failed: grep -q gamma note.txt (exit 1)") {
 				t.Fatalf("text output does not show the failure:\n%s", stderr)
 			}
-			if tc.outcome == "unverified" && !strings.Contains(stderr, "no check (test or build command) succeeded") {
+			if tc.outcome == "unverified" && !strings.Contains(stderr, "no test or other check of what they do succeeded") {
 				t.Fatalf("missing unverified note:\n%s", stderr)
 			}
 		})
