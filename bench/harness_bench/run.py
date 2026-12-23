@@ -109,7 +109,9 @@ def goh_config(base_url, model, max_tokens, temperature, thinking, context_windo
     # The benchmark's proxy sets the temperature and enforces the turn limit.
     return json.dumps({'base_url': base_url, 'goh': {
         'protocol': 'chat_completions', 'model': model, 'context_window': context_window, 'output_budget': max_tokens,
-        'output_parameter': 'max_tokens', 'reasoning_effort': 'none' if thinking == 'off' else thinking}})
+        'output_parameter': 'max_tokens', 'reasoning_effort': 'none' if thinking == 'off' else thinking,
+        # GOH_EXPERIMENTS=a,b measures goh with those experiments on.
+        'experiments': [e for e in os.environ.get('GOH_EXPERIMENTS', '').split(',') if e]}})
 
 
 def main():

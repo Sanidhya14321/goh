@@ -157,11 +157,17 @@ yet: every range includes zero.
 | Baseline | 18.2% | | 82% | 76,465 / 5,269 | $0.44 | 93 s |
 | Round 2: continue after a cut-off reply, report unreadable data files | 24.2% | +6.0 (-2.1 to +13.2) | 80% | 170,876 / 11,316 | $0.95 | 200 s |
 | Round 3: round 2 + point whole-file rewrites to `edit_file` | 20.5% | +2.4 (-4.5 to +8.7) | 82% | 211,914 / 8,872 | $0.85 | 155 s |
+| Round 4: round 3 + show bad table rows by column, redirect a repeated call | 18.1% | -0.1 (-9.1 to +9.0) | 85% | 226,288 / 9,974 | $0.96 | 176 s |
 
 On the 10 unseen tasks (2 attempts) round 2 scored 33.1% against 30.6% (+2.4, -8.0 to +15.9), all of it from one task,
 at $0.99 against $0.62. Round 1 (2 attempts) tried the data-file check alone (-0.7 points) and with a check that quoted
 the request back (+1.7 points, $0.57 against $0.36); the second check was dropped, because the model re-read its files
 and changed something in one run only.
+
+Across the baseline and rounds 2 to 4, goh's closing check ran in 131 of 160 tuning runs and led to an edit in one: it asks for tests,
+and most of these tasks produce documents and data. Two replacements did not help. Repeating the request at the end
+led to no immediate edit in 28 replayed endings. The `independent-review` experiment, on six document tasks (one attempt),
+reported no problem although all six results failed, and scored 14.2% against 20.3% for round 4 on those tasks.
 
 ## Running
 
