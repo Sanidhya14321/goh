@@ -171,7 +171,13 @@ reported no problem although all six results failed, and scored 14.2% against 20
 
 Thinking on (`medium`, 8,192-token replies, round 4 code, those six tasks, 2 attempts) scored 23.8% against 24.3% for the
 baseline with thinking off (-0.4, -6.5 to +5.2). 9 of its 12 runs ended as `failed` on an empty reply after the files were
-written, because the model left its closing words in its thinking; goh now asks again. Not yet rerun with that fix.
+written, because the model left its closing words in its thinking; goh now asks again.
+
+With that fix and thinking on, all ten tuning tasks (2 attempts) scored 25.6%, 0 passed: +7.4 (+0.1 to +14.9) against the
+baseline and +7.6 (-0.6 to +16.8) against round 4, both with thinking off. Thinking and the reply limit changed too, so this
+is not a goh gain, and two attempts are too few to call it proven. It cost $1.15 per 100 tasks and 252 s per task
+(174,348 / 14,314 tokens); 80% finished. No run failed on an empty reply: goh asked again 15 times, the model closed the
+run 13 times and went on working twice. Of the four unfinished runs, three hit the time limit and one repeated a call.
 
 ## Running
 
