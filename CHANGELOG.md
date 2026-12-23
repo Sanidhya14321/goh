@@ -13,7 +13,7 @@ Each entry lists user-visible changes; evidence for each is in
 - goh checks that the JSON, JSONL, CSV and TSV files a run writes can be read. A broken one is shown to the model in the write result, and once more before the run finishes. For a table row it lists each value beside its column, so a missing or split value is visible. `completion_check: false` turns off the second check.
 - **Changed:** in an unattended run, a call repeated three times in a row (or two calls alternating) is refused and the model is told to try something else. The run stops as `needs_permission` only after three such refusals; before, the first one ended it.
 - `write_file` says so when it replaced a file of 20 lines or more and at least 80% was unchanged, or when nothing changed, and points to `edit_file`. In a benchmark, 81 of a small model's 101 whole-file rewrites were like that.
-- `bench/harness_bench` runs goh on Harness-Bench, and `scorecard.py` compares runs on score, tokens, cost and false `verified`.
+- `bench/harness_bench` runs goh on Harness-Bench, and `scorecard.py` compares runs on score, tokens, cost and false `verified`. `clean.sh` clears a finished round's raw logs and old images, and keeps scores and transcripts.
 
 **Verified means tested**
 - **Changed:** a build, lint or type check alone no longer ends a run as `verified`. It is `unverified`, with the build still recorded as evidence, and the model is reminded once to test the change. In a benchmark, two wrong fixes were called verified on `go build` alone. A project whose only check is a build can set `verify.command`.
