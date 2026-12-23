@@ -3,8 +3,8 @@
 
 usage: bench/tools/diagnose.py DIR [DIR ...] [--arm NAME] [--runs N] [--json]
 
-DIR is a goh-bench --out folder, a Harbor job folder, or any folder holding
-goh session journals (*.jsonl). It prints:
+DIR is a goh-bench --out folder, a Harbor job folder, a Harness-Bench run root,
+or any folder holding goh session journals (*.jsonl). It prints:
 
   - why unsolved runs failed, one main reason each, from what the journal shows
   - wasted calls: tool errors by message, repeated calls with nothing changed in
@@ -140,6 +140,14 @@ def runs(root, arm):
             MEMORY.append(r.get('peak_memory_mb', 0))
             yield f"{r['task']}#{r.get('attempt', 1)}", bool(r['resolved']), journals
     if found:
+        return
+    trials = [p.parent for p in root.rglob('result.json') if (p.parent / 'trace').is_dir()]  # Harness-Bench
+    for t in sorted(trials):
+        r = json.loads((t / 'result.json').read_text())
+        score = r.get('outcome_score')
+        name = r['task_id'] + (' (not graded)' if score is None else f' (score {score:.2f})')
+        yield name, r.get('task_success'), sorted(t.glob('trace/round-*/sessions/*.jsonl'))
+    if trials:
         return
     trials = [p.parent for p in root.rglob('result.json') if (p.parent / 'agent').is_dir()]  # Harbor
     for t in sorted(trials):

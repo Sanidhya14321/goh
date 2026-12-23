@@ -201,6 +201,12 @@ cache volume can be attached to only one writer) and pull once with
   timeout; a run ended by the ChatGPT plan limit is recorded as `ApiUsageLimitError`, not a verdict;
   `VERIFIER_TIMEOUT_MULTIPLIER=4` gives slow test steps (headless Chrome under Rosetta) more time.
   Results go to `bench/results/harbor`.
+- **Harness-Bench** (300 offline office, data, operations and coding tasks with partial credit): clone
+  [Harness-Bench](https://github.com/Qihoo360/harness-bench) into `research/harness-bench`, then use the command at the
+  top of `bench/harness_bench/run.py`. The checkout is used unmodified; without Docker its containers run on Apple's
+  `container`. The first run builds a goh image and the grader image (about 10 minutes). goh's journals land in each
+  task's `trace` folder, so `diagnose.py <run root>` reads them. The 26 multimodal tasks need a browser that the goh
+  image does not have.
 - **Task sets** in `bench/tasks`: 22 basic and 14 hard (`hard-*`, `bench/tools/gen_hard.py`) Go and Python
   bug fixes, 7 prompt-range tasks (`spec-*`, `bench/tools/gen_spectrum.py`), and 19 real-project fixes
   (`bench/tools/mine_go.py`; upstream licenses in `bench/licenses`; run them in a container).

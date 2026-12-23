@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/Sanidhya14321/goh/internal/core"
 	"github.com/Sanidhya14321/goh/internal/tools"
@@ -62,7 +63,7 @@ type Evidence struct {
 func (a *Agent) resetOutcome(fingerprint bool) {
 	a.changedFiles, a.verifiedAfterChange, a.changeUnknown = false, false, false
 	a.repairsUsed, a.verifyFailed, a.completionChecked, a.wroteTestDouble = 0, false, false, false
-	a.recited = false
+	a.recited, a.dataChecked, a.cutOffs, a.runStart = false, false, 0, time.Now()
 	a.narrowTestPassed, a.fullTestPassed = false, false
 	a.evidence, a.failedChecks, a.changedPaths, a.reviewed, a.tainted = nil, nil, nil, false, false
 	a.escalatedModel, a.escalatedConfig = nil, core.Config{}
@@ -324,6 +325,26 @@ const selectedTestsCheckPrompt = "[Automatic check, not a new request] The tests
 const buildOnlyCheckPrompt = "[Automatic check, not a new request] You changed files in this run, and only a build, lint or type check has passed since. That shows the code compiles, not that it does what was asked. Run the tests that cover your change, or if there are none, run the changed code on the case from the request, and fix any failure. If that is not possible, say why in one sentence. Then finish: your next reply is the final one, so state what you changed in a sentence or two and the check's result."
 
 const completionCheckPrompt = "[Automatic check, not a new request] You changed files in this run but no test, build or other check has succeeded since your last change. Run the tests that cover your change now, or if there are none, run the changed code on the case from the request, and fix any failure. A build alone does not show it works. If no check applies, say why in one sentence. Then finish: your next reply is the final one, so state what you changed in a sentence or two and the check's result."
+
+// outputLimitRetries is how often a run goes on after a reply longer than the
+// output limit; past it, the run ends as budget_exhausted.
+const outputLimitRetries = 2
+
+const outputLimitPrompt = "[Automatic note, not a new request] Your last reply was longer than the output limit, so it was cut off and discarded: none of it was run or saved. Continue the task with short replies. Do not work through the data in your reply: write a script that computes the result and run it. Write a long file in parts, over several calls."
+
+// dataFixHint follows a problem found in a file just written. Without it a
+// model that cannot count columns rewrote the same line until it was stopped.
+const dataFixHint = ". Do not retype the file: write it with a short script whose JSON or CSV library does the quoting, commas and empty fields."
+
+const dataCheckPrompt = "[Automatic check, not a new request] These data files, changed in this run, cannot be read as their format, so whatever reads them next will fail. Fix the file, or the script that writes it and run it again. If one is broken on purpose, leave it and say so.\n"
+
+// dataProblems lists, once per run, the changed data files that do not parse.
+func (a *Agent) dataProblems() string {
+	if a.dataChecked || a.depth > 0 || a.isPlan() || !a.mayHaveChanged() || a.Config.CompletionCheck != nil && !*a.Config.CompletionCheck {
+		return ""
+	}
+	return strings.Join(a.Tools.DataProblems(a.runStart), "\n")
+}
 
 // needsCompletionCheck reports whether to remind the model, once per run, to
 // check its changes before finishing. Completion gated on evidence improves

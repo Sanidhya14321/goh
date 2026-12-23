@@ -6,6 +6,11 @@ Each entry lists user-visible changes; evidence for each is in
 
 ## Unreleased
 
+**Longer jobs with small models**
+- A reply cut off at the output limit no longer ends the run. goh drops it, tells the model to work in smaller steps and continues, at most twice per run; then the run ends as `budget_exhausted` as before.
+- goh checks that the JSON, JSONL, CSV and TSV files a run writes can be read. A broken one is shown to the model in the write result, and once more before the run finishes. `completion_check: false` turns off the second check.
+- `bench/harness_bench` runs goh on Harness-Bench, and `scorecard.py` compares runs on score, tokens, cost and false `verified`.
+
 **Verified means tested**
 - **Changed:** a build, lint or type check alone no longer ends a run as `verified`. It is `unverified`, with the build still recorded as evidence, and the model is reminded once to test the change. In a benchmark, two wrong fixes were called verified on `go build` alone. A project whose only check is a build can set `verify.command`.
 - `make check`, `mvn verify`, `mvn package`, `gradle check` and `gradle build` count as test runs, unless told to skip tests (`-DskipTests`, `-x test`).
