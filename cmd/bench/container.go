@@ -47,7 +47,7 @@ func startContainer(image, mount string, network bool) (string, error) {
 		return "", err
 	}
 	args := []string{"run", "-d", "--rm", "--name", name, "-v", mount + ":" + mount, "-v", cache, "--memory", "4g"}
-	if filepath.Base(cli) == "docker" {
+	if filepath.Base(cli) != "container" {
 		// Apple's container lacks these flags; each container is its own VM.
 		args = append(args, "--pids-limit", "1024", "--security-opt", "no-new-privileges")
 	}

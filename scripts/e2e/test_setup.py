@@ -232,14 +232,19 @@ with tempfile.TemporaryDirectory(prefix="goh-setup-") as temporary, http.server.
         assert list(root.rglob("*.jsonl")) == [journal_before]
         wait_for(b"completed")
         count = len(requests)
-        pos = len(output)
         os.write(master, b"\x1b[A\r")
         deadline = time.monotonic()+8
         while len(requests) == count and time.monotonic() < deadline:
             time.sleep(.01)
         assert len(requests) == count+1 and prompts[-1] == "Retry after fixing key", prompts
         # Wait for the recalled prompt's run to settle before navigating.
-        wait_for(b"completed", pos)
+        # Its text matches the previous run's, so read the screen, not the bytes.
+        settled = lambda: screen.text().count("Setup authenticated") == 2 and "cancel" not in screen.text()
+        deadline = time.monotonic() + 8
+        while not settled() and time.monotonic() < deadline:
+            if select.select([master], [], [], .1)[0]:
+                output.extend(os.read(master, 65536))
+        assert settled(), screen.text()
         pos = len(output)
         os.write(master, b"Verify selected model\x10")
         wait_for(b"GoHarness  /  Commands", pos)

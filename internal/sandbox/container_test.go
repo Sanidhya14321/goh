@@ -43,6 +43,9 @@ func TestContainerCLIPrefersDocker(t *testing.T) {
 		if name == "container" && runtime.GOOS != "darwin" {
 			continue
 		}
+		if runtime.GOOS == "windows" {
+			name += ".exe"
+		}
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"), 0o755); err != nil {
 			t.Fatal(err)
 		}
