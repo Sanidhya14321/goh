@@ -105,7 +105,7 @@ type SandboxConfig struct {
 	// build cache); the project and temporary folders are always writable.
 	Writable []string `json:"writable,omitempty"`
 	// Container, when set, runs every shell command inside this already
-	// running Docker container (docker exec) instead of on the host. The
+	// running container (Docker, or Apple's container on macOS) instead of on the host. The
 	// project must be mounted in it at the same absolute path. Host
 	// environment variables are not passed in. Network and file limits are
 	// whatever the container was started with.

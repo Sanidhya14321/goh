@@ -3,13 +3,15 @@ package sandbox
 import (
 	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
 
 func TestWrapContainerArgs(t *testing.T) {
-	if _, err := exec.LookPath("docker"); err != nil {
-		t.Skip("docker not installed")
+	if _, err := ContainerCLI(); err != nil {
+		t.Skip(err)
 	}
 	cmd := exec.Command("/bin/sh", "-c", "echo hi")
 	cmd.Dir = "/work/p"
@@ -23,11 +25,30 @@ func TestWrapContainerArgs(t *testing.T) {
 	}
 	for _, kv := range cmd.Env {
 		if strings.HasPrefix(kv, "SECRET_TOKEN") {
-			t.Fatal("host environment passed to docker")
+			t.Fatal("host environment passed to the container client")
 		}
 	}
 	if err := Wrap(exec.Command("true"), &Policy{Container: "bad name;rm"}); err == nil {
 		t.Fatal("invalid name accepted")
+	}
+}
+
+func TestContainerCLIPrefersDocker(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	if _, err := ContainerCLI(); err == nil {
+		t.Fatal("found a container command on an empty PATH")
+	}
+	for _, name := range []string{"container", "docker"} {
+		if name == "container" && runtime.GOOS != "darwin" {
+			continue
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := ContainerCLI(); err != nil || filepath.Base(got) != name {
+			t.Fatalf("got %q, %v; want %s", got, err, name)
+		}
 	}
 }
 

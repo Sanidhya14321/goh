@@ -8,6 +8,16 @@ for open gaps see [STATUS.md](STATUS.md).
 Unless an entry says otherwise, local runs are on macOS ARM64 (Apple M5 Pro) with the Go version
 pinned in `go.mod` at the time, and live inference used loopback fixtures.
 
+## Unreleased: Apple containers instead of Docker
+
+macOS ARM64, Apple `container` 1.7.1, no Docker (22-23 Dec 2026). `TestContainerCLIPrefersDocker`;
+`TestAgentContainerCannotReachGradeTree` and `TestContainerExec` ran in real containers. All 19 container
+tasks pass `goh-bench --dry-run` (7 min). `goh run --sandbox-container` with the scripted model ran its shell
+on Linux and its file appeared in the project. Docker itself was not rerun. No live inference.
+
+`test_setup.py` failed once on a Linux runner: it slept 0.1 s for a run that took 224 ms. It now waits for the
+run to complete.
+
 ## Unreleased: current Claude models under load
 
 `TestAnthropicRecoversFromStaleThinking`, `TestClaudeTaskStateIsNotRepeatedWhileVisible`,

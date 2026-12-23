@@ -68,9 +68,10 @@
     "func stopContainer",
     "func csh"
    ],
-   "lines": 86,
+   "lines": 99,
    "uses": [
-    "internal/platform"
+    "internal/platform",
+    "internal/sandbox"
    ],
    "curated": true
   },
@@ -146,7 +147,7 @@
     "cmd/bench/grade.go",
     "cmd/bench/main.go"
    ],
-   "lines": 2295,
+   "lines": 2308,
    "fan_out": 2,
    "fan_in": 0
   },
@@ -3245,9 +3246,10 @@
    "purpose": "Runs commands inside a Docker container.",
    "decls": [
     "var containerName",
+    "func ContainerCLI",
     "func wrapContainer"
    ],
-   "lines": 45,
+   "lines": 62,
    "uses": [],
    "curated": true
   },
@@ -3302,7 +3304,7 @@
     "internal/sandbox/sandbox.go",
     "internal/sandbox/sandbox_darwin.go"
    ],
-   "lines": 315,
+   "lines": 332,
    "fan_out": 0,
    "fan_in": 5
   },
@@ -5320,6 +5322,7 @@
    "to": "internal/sandbox",
    "kind": "imports",
    "files": [
+    "container.go",
     "main.go"
    ]
   },

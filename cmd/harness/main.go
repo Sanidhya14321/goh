@@ -329,7 +329,7 @@ func runCommand(args []string, skipChooser bool, notice, draft string) error {
 	outputSchema := f.String("output-schema", "", "run: JSON Schema file the final reply must satisfy; run_finished carries structured_output, exit 7 if it does not conform")
 	maxToolCalls := f.Int("max-tool-calls", 0, "run: stop after this many tool calls, child tasks included")
 	maxRunSeconds := f.Int("max-run-seconds", 0, "run: stop after this many seconds, child tasks included")
-	sandboxContainer := f.String("sandbox-container", "", "run: run shell commands inside this running Docker container (project mounted at the same path)")
+	sandboxContainer := f.String("sandbox-container", "", "run: run shell commands inside this running container (Docker, or Apple's container on macOS; project mounted at the same path)")
 	maxRunTokens := f.Int("max-run-tokens", 0, "run: stop before the next model turn once this many tokens are used, child tasks included")
 	maxRunCost := f.Float64("max-run-cost", 0, "run: stop before the next model turn once the estimated spend (USD, from prices) reaches this, child tasks included")
 	keepJobsFlag := f.Bool("keep-jobs", false, "run: leave background jobs running after the run ends (for tasks that ask for a service left running)")
