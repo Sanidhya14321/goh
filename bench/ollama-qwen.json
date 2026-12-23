@@ -1,0 +1,9 @@
+{
+  "protocol": "chat_completions",
+  "base_url": "http://localhost:11434/v1",
+  "model": "qwen3.5:4b",
+  "context_window": 32768,
+  "output_budget": 4096,
+  "output_parameter": "max_tokens",
+  "reasoning_effort": "none"
+}
