@@ -6,6 +6,13 @@ Each entry lists user-visible changes; evidence for each is in
 
 ## Unreleased
 
+**Current Claude models and the local API**
+- Claude 5.x: a run that used the task list no longer dies with HTTP 400. These models refuse a replayed thinking block once the conversation before it changed, and goh's per-request task state changed it every turn. The state is now left out while the todo tool's own result still shows it; if anything else changes the history (compaction, project files read again on resume), goh resends once without the old thinking.
+- **Changed default:** on `anthropic_messages`, an unset `output_budget` is 16,000 tokens (a quarter of the context window if that is smaller, never under 4,096). Current Claude models think by default and thinking counts toward the limit, so 4,096 cut off ordinary file writes. An explicit value and other protocols are unchanged.
+- `POST /v1/runs/{run}/steer` sends a message into a running run, and `/steer` now works in `goh attach`.
+- `scripts/e2e/test_stress.py`: many concurrent runs against a strict local Claude endpoint that injects overloads, rate limits and dropped streams.
+- On macOS, `--sandbox-container` and `goh-bench`'s container tasks use Apple's `container` when Docker is not installed. `container pull` fetches every architecture by default; use `container image pull --platform linux/arm64 golang:1.23`.
+
 **Phase review** (`docs/development/phase-review/SUMMARY.md`)
 - Anthropic: with todos active, the conversation is now read from the prompt cache. The cache breakpoint used to sit on the
   task-state block, which changes every request, so every turn wrote a cache entry that was never read.

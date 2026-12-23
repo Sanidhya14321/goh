@@ -177,7 +177,7 @@ func (c *Client) Complete(ctx context.Context, messages []core.Message, tools []
 	client := *c.HTTP
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
-	renewed, droppedCacheKey := false, false
+	renewed, droppedCacheKey, droppedThinking := false, false, false
 	var cancels []context.CancelFunc
 	defer func() {
 		for _, cancel := range cancels {
@@ -245,6 +245,21 @@ func (c *Client) Complete(ctx context.Context, messages []core.Message, tools []
 				delete(body, "stream_options")
 				b, e = json.Marshal(body)
 				if e != nil {
+					return core.Reply{}, e
+				}
+				continue
+			}
+			// Current Claude models refuse a thinking block once anything
+			// before it changed (compaction, masking, project files read
+			// again on resume). Continue without the old thinking.
+			if anthropic && resp.StatusCode == 400 && attempt < 2 && !droppedThinking && rejectsThinking(resp.Body) {
+				resp.Body.Close()
+				droppedThinking = true
+				bare := append([]core.Message(nil), messages...)
+				for i := range bare {
+					bare[i].AnthropicThinking = nil
+				}
+				if b, e = EncodeAnthropic(c.Config, bare, tools); e != nil {
 					return core.Reply{}, e
 				}
 				continue

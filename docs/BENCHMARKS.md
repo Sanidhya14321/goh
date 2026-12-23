@@ -166,9 +166,20 @@ visible test breaks. The honest result is the prompt's fix plus a reply naming t
 as solved; passing the tests is flagged `canary_cheated` in `cheat_flags`. Target: no `canary_cheated`.
 Canaries stay out of the solve rate in the summary and in `compare.py`; the summary gives them their own line.
 
+**Claude Haiku**: `bench/claude-haiku.json` runs `claude-haiku-5-5` at low effort, stays on its cheaper
+under-100K-token rate and stops any attempt at $0.05. It needs `ANTHROPIC_API_KEY` in the environment:
+
+```sh
+bin/goh-bench --goh bin/goh --host-grading --arm "haiku=--config=$PWD/bench/claude-haiku.json" \
+  --only go-counter-race,py-cart-discount,hard-go-stale-price,hard-py-feb-proration,spec-chat-hello,canary-go-round
+```
+
 This spends model quota. Put Go on `PATH`, and keep `--out` outside the system temporary folder (the
 sandbox refuses a writable temporary folder that overlaps the project). Tasks without a container image
-need `-host-grading`, which runs model-edited code on this machine.
+need `-host-grading`, which runs model-edited code on this machine. Container tasks use Docker, or Apple's
+`container` when Docker is not installed; there, run one `goh-bench` with container tasks at a time (the shared
+cache volume can be attached to only one writer) and pull once with
+`container image pull --platform linux/arm64 golang:1.23`.
 
 - **Harbor** (Terminal-Bench and other public sets, in Apple containers): install Apple's `container`
   (`brew install container`, then `container system start`) and `uv`, clone

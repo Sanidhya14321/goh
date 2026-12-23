@@ -53,7 +53,7 @@ type task struct {
 	// shown to the agent): retrieval recall and time to first useful
 	// evidence are measured against them.
 	GoldFiles []string `json:"gold_files,omitempty"`
-	// Image, when set, isolates the task in Docker: setup runs in a
+	// Image, when set, isolates the task in Docker (or Apple's container): setup runs in a
 	// container with network, while the agent's shell commands and grading
 	// run in containers with no network. Only the attempt folder and a
 	// shared dependency cache are mounted; no host credentials.

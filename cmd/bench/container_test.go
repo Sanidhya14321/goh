@@ -5,13 +5,23 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+
+	"github.com/Sanidhya14321/goh/internal/sandbox"
 )
 
 // The agent's container must not reach the grade tree or outlive its run.
-// Runs only where Docker and a local alpine image are available.
+// Runs only where Docker or Apple's container, and a local alpine image, are available.
 func TestAgentContainerCannotReachGradeTree(t *testing.T) {
-	if exec.Command("docker", "image", "inspect", "alpine:latest").Run() != nil {
-		t.Skip("docker or the alpine:latest image is not available")
+	cli, err := sandbox.ContainerCLI()
+	if err != nil {
+		t.Skip(err)
+	}
+	image := "alpine:latest"
+	if exec.Command(cli, "image", "inspect", image).Run() != nil {
+		image = "alpine:3.20"
+	}
+	if exec.Command(cli, "image", "inspect", image).Run() != nil {
+		t.Skip("no local alpine:latest or alpine:3.20 image")
 	}
 	// Docker Desktop shares only some host folders (not macOS's temp), so
 	// work beside the test; a folder the daemon cannot see skips below.
@@ -26,7 +36,7 @@ func TestAgentContainerCannotReachGradeTree(t *testing.T) {
 	work, grade := filepath.Join(base, "agent"), filepath.Join(base, "grade")
 	os.MkdirAll(work, 0o755)
 	os.MkdirAll(grade, 0o755)
-	box, err := startContainer("alpine:latest", work, false)
+	box, err := startContainer(image, work, false)
 	if err != nil {
 		t.Skip("cannot start a container: ", err)
 	}
@@ -41,7 +51,7 @@ func TestAgentContainerCannotReachGradeTree(t *testing.T) {
 		}
 	}
 	stopContainer(box)
-	if out, _ := exec.Command("docker", "ps", "-q", "--filter", "name="+box).Output(); len(out) > 0 {
+	if exec.Command(cli, "exec", box, "true").Run() == nil {
 		t.Fatal("agent container still running")
 	}
 }

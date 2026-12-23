@@ -105,6 +105,7 @@ func runAttach(args []string) error {
 			status, err := client.Run(ctx, id, prompt, acknowledged.take(id), remote.Handlers{Emit: a.Emit, Approve: a.Approve, Ask: a.Ask})
 			return status, err
 		}
+		a.RemoteSteer = client.Steer
 		// The server wrote the run to its journal; the view reloads it on the
 		// interface's own event loop (never from this worker, which would
 		// replace the store while the screen reads it).

@@ -130,8 +130,26 @@ func (a *Agent) withTaskContext(history []core.Message) []core.Message {
 	if last := history[len(history)-1]; last.Role == "assistant" && len(last.ToolCalls) > 0 {
 		return history
 	}
+	// Claude's thinking blocks are valid only while everything before them is
+	// unchanged, and this message disappears from the next request. While the
+	// todo tool's own result still shows the current list, it is redundant.
+	if a.Config.EffectiveProtocol() == "anthropic_messages" && a.todosVisible(history) {
+		return history
+	}
 	ms := append(append([]core.Message(nil), history...), core.Message{Role: "user", Content: "[Session state, not a new request] " + a.taskContext(), Volatile: true})
 	return ms
+}
+
+// todosVisible reports whether a tool result in history holds the current list.
+func (a *Agent) todosVisible(history []core.Message) bool {
+	list, _ := json.Marshal(a.Todos)
+	for i := len(history) - 1; i >= 0; i-- {
+		var result tools.Result
+		if history[i].Role == "tool" && json.Unmarshal([]byte(history[i].Content), &result) == nil && result.Content == string(list) {
+			return true
+		}
+	}
+	return false
 }
 func TodoDisplay(todos []core.Todo) string {
 	var b strings.Builder

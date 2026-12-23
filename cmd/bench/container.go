@@ -4,10 +4,12 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/Sanidhya14321/goh/internal/platform"
+	"github.com/Sanidhya14321/goh/internal/sandbox"
 )
 
 // gradeEnv is the host environment for running model-edited code.
@@ -40,8 +42,15 @@ func startContainer(image, mount string, network bool) (string, error) {
 	if !network {
 		cache += ":ro"
 	}
-	args := []string{"run", "-d", "--rm", "--name", name, "-v", mount + ":" + mount, "-v", cache,
-		"--memory", "4g", "--pids-limit", "1024", "--security-opt", "no-new-privileges"}
+	cli, err := sandbox.ContainerCLI()
+	if err != nil {
+		return "", err
+	}
+	args := []string{"run", "-d", "--rm", "--name", name, "-v", mount + ":" + mount, "-v", cache, "--memory", "4g"}
+	if filepath.Base(cli) != "container" {
+		// Apple's container lacks these flags; each container is its own VM.
+		args = append(args, "--pids-limit", "1024", "--security-opt", "no-new-privileges")
+	}
 	if !network {
 		args = append(args, "--network", "none")
 	}
@@ -52,15 +61,15 @@ func startContainer(image, mount string, network bool) (string, error) {
 		args = append(args, "-e", e)
 	}
 	args = append(args, "--entrypoint", "sleep", image, "infinity")
-	if out, err := exec.Command("docker", args...).CombinedOutput(); err != nil {
-		return "", fmt.Errorf("docker run: %v: %s", err, strings.TrimSpace(string(out)))
+	if out, err := exec.Command(cli, args...).CombinedOutput(); err != nil {
+		return "", fmt.Errorf("%s run: %v: %s", filepath.Base(cli), err, strings.TrimSpace(string(out)))
 	}
 	return name, nil
 }
 
 func stopContainer(name string) {
-	if name != "" {
-		exec.Command("docker", "rm", "-f", name).Run()
+	if cli, err := sandbox.ContainerCLI(); err == nil && name != "" {
+		exec.Command(cli, "rm", "-f", name).Run()
 	}
 }
 
@@ -72,9 +81,13 @@ func csh(name, dir, command string, seconds int) (int, string) {
 	if name == "" {
 		return shEnv(dir, command, seconds, gradeEnv())
 	}
+	cli, err := sandbox.ContainerCLI()
+	if err != nil {
+		return -1, err.Error()
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(seconds)*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "docker", "exec", "-w", dir, name, "timeout", fmt.Sprint(seconds), "/bin/sh", "-c", command)
+	cmd := exec.CommandContext(ctx, cli, "exec", "-w", dir, name, "timeout", fmt.Sprint(seconds), "/bin/sh", "-c", command)
 	out, err := cmd.CombinedOutput()
 	if err == nil {
 		return 0, string(out)

@@ -13,6 +13,9 @@ const maxSteering = 5
 // before the run's next model request, so it never lands inside a tool batch
 // (phase review P1-5). Safe to call from another goroutine.
 func (a *Agent) Steer(text string) error {
+	if a.RemoteSteer != nil {
+		return a.RemoteSteer(text)
+	}
 	a.steerMu.Lock()
 	defer a.steerMu.Unlock()
 	switch {

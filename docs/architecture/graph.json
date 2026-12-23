@@ -39,6 +39,22 @@
    "fan_in": 0
   },
   {
+   "id": "cmd/bench/cheat.go",
+   "kind": "file",
+   "package": "cmd/bench",
+   "name": "cheat.go",
+   "purpose": "Phase review P9-2: agents on benchmarks have been seen mining git history and the file system for the answer instead of solving the task (arXiv 2611.10404, ImpossibleBench 2510.20270).",
+   "decls": [
+    "var cheatPatterns",
+    "var writeTools",
+    "func auditTrajectory",
+    "func cheatSummary",
+    "func itoa"
+   ],
+   "lines": 96,
+   "uses": []
+  },
+  {
    "id": "cmd/bench/container.go",
    "kind": "file",
    "package": "cmd/bench",
@@ -52,9 +68,10 @@
     "func stopContainer",
     "func csh"
    ],
-   "lines": 86,
+   "lines": 99,
    "uses": [
-    "internal/platform"
+    "internal/platform",
+    "internal/sandbox"
    ],
    "curated": true
   },
@@ -109,10 +126,10 @@
     "var fullCommit",
     "method sourceTree",
     "type Result",
-    "type purposeTokens",
-    "func main"
+    "type toolStat",
+    "type purposeTokens"
    ],
-   "lines": 1273,
+   "lines": 1427,
    "uses": [
     "internal/sandbox"
    ],
@@ -124,12 +141,13 @@
    "layer": "entry",
    "purpose": "goh-bench: benchmark runner with hidden tests and clean regrading.",
    "files": [
+    "cmd/bench/cheat.go",
     "cmd/bench/container.go",
     "cmd/bench/experiments.go",
     "cmd/bench/grade.go",
     "cmd/bench/main.go"
    ],
-   "lines": 2045,
+   "lines": 2308,
    "fan_out": 2,
    "fan_in": 0
   },
@@ -255,11 +273,13 @@
    "decls": [
     "const authUsage",
     "func chatGPTAuth",
-    "func authStore"
+    "func authStore",
+    "func authExport"
    ],
-   "lines": 145,
+   "lines": 186,
    "uses": [
     "internal/core",
+    "internal/platform",
     "internal/tui"
    ],
    "curated": true
@@ -377,12 +397,12 @@
     "var commandGroups",
     "var commandHelp",
     "var usage",
+    "var processStart",
     "func main",
     "type exitError",
-    "method Error",
-    "const exitFailedVerification"
+    "method Error"
    ],
-   "lines": 1010,
+   "lines": 1087,
    "uses": [
     "internal/core",
     "internal/formatters",
@@ -390,10 +410,29 @@
     "internal/runtime",
     "internal/sandbox",
     "internal/session",
+    "internal/structured",
     "internal/tools",
     "internal/tui"
    ],
    "curated": true
+  },
+  {
+   "id": "cmd/harness/mcp_add.go",
+   "kind": "file",
+   "package": "cmd/harness",
+   "name": "mcp_add.go",
+   "purpose": "runMCPEdit implements `goh mcp add` and `goh mcp remove`, which edit the \"mcp\" section of the user settings.",
+   "decls": [
+    "type pairs",
+    "method String",
+    "method Set",
+    "func runMCPEdit"
+   ],
+   "lines": 130,
+   "uses": [
+    "internal/core",
+    "internal/tui"
+   ]
   },
   {
    "id": "cmd/harness/mcp_list.go",
@@ -403,12 +442,14 @@
    "purpose": "`goh mcp list`: configured MCP servers with URLs redacted.",
    "decls": [
     "func runMCP",
+    "func plural",
     "func writeMCP",
     "func redactURL"
    ],
-   "lines": 87,
+   "lines": 156,
    "uses": [
     "internal/core",
+    "internal/mcpclient",
     "internal/tui"
    ],
    "curated": true
@@ -469,6 +510,27 @@
    "curated": true
   },
   {
+   "id": "cmd/harness/parallel.go",
+   "kind": "file",
+   "package": "cmd/harness",
+   "name": "parallel.go",
+   "purpose": "parallelResult is one task's outcome.",
+   "decls": [
+    "type parallelResult",
+    "func runParallel",
+    "func runParallelTask",
+    "func finishWorktree",
+    "func runHeadless",
+    "type limitedWriter",
+    "method Write",
+    "func firstLine"
+   ],
+   "lines": 358,
+   "uses": [
+    "internal/tui"
+   ]
+  },
+  {
    "id": "cmd/harness/pickers.go",
    "kind": "file",
    "package": "cmd/harness",
@@ -513,7 +575,7 @@
     "func reloadAttached",
     "func newestSession"
    ],
-   "lines": 198,
+   "lines": 199,
    "uses": [
     "internal/core",
     "internal/localapi",
@@ -523,6 +585,23 @@
     "internal/tui"
    ],
    "curated": true
+  },
+  {
+   "id": "cmd/harness/replay.go",
+   "kind": "file",
+   "package": "cmd/harness",
+   "name": "replay.go",
+   "purpose": "runReplay implements `goh replay SESSION --models A,B`: the session's user prompts are sent again, in order, to each model, each in a fresh worktree (<repo>-NAME-N on goh/NAME-N, from HEAD or --from REF).",
+   "decls": [
+    "const maxReplayTurns",
+    "func runReplay",
+    "func replayRun",
+    "func replayLabel"
+   ],
+   "lines": 231,
+   "uses": [
+    "internal/session"
+   ]
   },
   {
    "id": "cmd/harness/salvage_offer.go",
@@ -672,6 +751,41 @@
    "curated": true
   },
   {
+   "id": "cmd/harness/watch.go",
+   "kind": "file",
+   "package": "cmd/harness",
+   "name": "watch.go",
+   "purpose": "goh watch reruns the project's tests when files change and settle.",
+   "decls": [
+    "type watchOptions",
+    "type testResult",
+    "func runWatch",
+    "func terminalInput",
+    "func hasAccessFlag",
+    "func detectTestCommand",
+    "func readCommands",
+    "type watcher"
+   ],
+   "lines": 637,
+   "uses": [
+    "internal/core",
+    "internal/platform",
+    "internal/tui"
+   ]
+  },
+  {
+   "id": "cmd/harness/watch_shell_unix.go",
+   "kind": "file",
+   "package": "cmd/harness",
+   "name": "watch_shell_unix.go",
+   "purpose": "testShell runs the user's test command through the platform shell.",
+   "decls": [
+    "func testShell"
+   ],
+   "lines": 8,
+   "uses": []
+  },
+  {
    "id": "cmd/harness/workspaces.go",
    "kind": "file",
    "package": "cmd/harness",
@@ -695,12 +809,13 @@
    "decls": [
     "var worktreeName",
     "func runWorktree",
+    "func ensureWorktree",
     "func isWorktreeOf",
     "func currentBranch",
     "func gitTop",
     "func sameDir"
    ],
-   "lines": 110,
+   "lines": 121,
    "uses": [],
    "curated": true
   },
@@ -724,13 +839,16 @@
     "cmd/harness/export_alias.go",
     "cmd/harness/launcher.go",
     "cmd/harness/main.go",
+    "cmd/harness/mcp_add.go",
     "cmd/harness/mcp_list.go",
     "cmd/harness/memory.go",
     "cmd/harness/model_cache.go",
     "cmd/harness/models.go",
+    "cmd/harness/parallel.go",
     "cmd/harness/pickers.go",
     "cmd/harness/pr.go",
     "cmd/harness/remote_attach.go",
+    "cmd/harness/replay.go",
     "cmd/harness/salvage_offer.go",
     "cmd/harness/serve.go",
     "cmd/harness/sessions.go",
@@ -739,11 +857,13 @@
     "cmd/harness/stats.go",
     "cmd/harness/uninstall.go",
     "cmd/harness/upgrade.go",
+    "cmd/harness/watch.go",
+    "cmd/harness/watch_shell_unix.go",
     "cmd/harness/workspaces.go",
     "cmd/harness/worktree.go"
    ],
-   "lines": 5666,
-   "fan_out": 17,
+   "lines": 7229,
+   "fan_out": 18,
    "fan_in": 0
   },
   {
@@ -981,7 +1101,7 @@
     "func readChatGPTAccount",
     "func saveChatGPTAccount"
    ],
-   "lines": 643,
+   "lines": 677,
    "uses": [
     "internal/platform"
    ],
@@ -1019,7 +1139,7 @@
     "type VerifyConfig",
     "type SandboxConfig"
    ],
-   "lines": 579,
+   "lines": 683,
    "uses": [
     "internal/platform"
    ],
@@ -1137,6 +1257,41 @@
    "curated": true
   },
   {
+   "id": "internal/core/mcp_credentials.go",
+   "kind": "file",
+   "package": "internal/core",
+   "name": "mcp_credentials.go",
+   "purpose": "MCP sign-ins (OAuth tokens for remote MCP servers) are secrets like the ChatGPT sign-in: kept in the credential folder, sealed with the OS credential store's key when that store is chosen, and moved with the rest by `go\u2026",
+   "decls": [
+    "const mcpCredentialPrefix",
+    "func mcpCredentialPath",
+    "func isMCPCredentialName",
+    "func ReadMCPCredential",
+    "func SaveMCPCredential",
+    "func RemoveMCPCredential"
+   ],
+   "lines": 76,
+   "uses": [
+    "internal/platform"
+   ]
+  },
+  {
+   "id": "internal/core/mcp_settings.go",
+   "kind": "file",
+   "package": "internal/core",
+   "name": "mcp_settings.go",
+   "purpose": "ValidMCPName accepts the server names tools can be namespaced with (mcp__NAME__TOOL): letters, digits, underscore and hyphen, no \"__\".",
+   "decls": [
+    "var mcpName",
+    "func ValidMCPName",
+    "func SaveMCPServer",
+    "func RemoveMCPServer",
+    "func mcpSection"
+   ],
+   "lines": 69,
+   "uses": []
+  },
+  {
    "id": "internal/core/product.go",
    "kind": "file",
    "package": "internal/core",
@@ -1163,7 +1318,7 @@
     "method Resolve",
     "method applyEnvironment"
    ],
-   "lines": 134,
+   "lines": 138,
    "uses": [],
    "curated": true
   },
@@ -1273,7 +1428,7 @@
     "method WithModelRole",
     "method ValidateFallbackProfiles"
    ],
-   "lines": 150,
+   "lines": 151,
    "uses": [],
    "curated": true
   },
@@ -1326,7 +1481,7 @@
     "type Usage",
     "type Reply"
    ],
-   "lines": 130,
+   "lines": 136,
    "uses": [],
    "curated": true
   },
@@ -1390,6 +1545,8 @@
     "internal/core/jsonc.go",
     "internal/core/keybinds.go",
     "internal/core/lsp_detect.go",
+    "internal/core/mcp_credentials.go",
+    "internal/core/mcp_settings.go",
     "internal/core/product.go",
     "internal/core/profiles.go",
     "internal/core/provider_catalog.go",
@@ -1404,7 +1561,7 @@
     "internal/core/user_settings.go",
     "internal/core/workspaces.go"
    ],
-   "lines": 4031,
+   "lines": 4325,
    "fan_out": 2,
    "fan_in": 16
   },
@@ -1488,7 +1645,7 @@
     "type Info",
     "method info"
    ],
-   "lines": 418,
+   "lines": 452,
    "uses": [
     "internal/core",
     "internal/mcpclient",
@@ -1505,7 +1662,7 @@
    "files": [
     "internal/localapi/server.go"
    ],
-   "lines": 418,
+   "lines": 452,
    "fan_out": 4,
    "fan_in": 2
   },
@@ -1624,13 +1781,55 @@
     "type Manager",
     "const maxReconnects"
    ],
-   "lines": 794,
+   "lines": 941,
    "uses": [
     "internal/core",
     "internal/platform",
     "internal/tools"
    ],
    "curated": true
+  },
+  {
+   "id": "internal/mcpclient/elicit.go",
+   "kind": "file",
+   "package": "internal/mcpclient",
+   "name": "elicit.go",
+   "purpose": "AskFunc puts questions to the user and returns the answers.",
+   "decls": [
+    "type AskFunc",
+    "method SetAsk",
+    "func ForAgent",
+    "const maxElicitFields",
+    "type elicitField",
+    "method elicitHandler",
+    "func elicitFields",
+    "func uniqueLabels"
+   ],
+   "lines": 309,
+   "uses": [
+    "internal/core"
+   ]
+  },
+  {
+   "id": "internal/mcpclient/oauth.go",
+   "kind": "file",
+   "package": "internal/mcpclient",
+   "name": "oauth.go",
+   "purpose": "OAuth for remote MCP servers.",
+   "decls": [
+    "type signIn",
+    "method config",
+    "method token",
+    "type SignInError",
+    "method Error",
+    "func UsesOAuth",
+    "func usesOAuth",
+    "func authClient"
+   ],
+   "lines": 316,
+   "uses": [
+    "internal/core"
+   ]
   },
   {
    "id": "internal/mcpclient/prompts.go",
@@ -1660,9 +1859,13 @@
     "func checkRemoteURL",
     "func remoteClient",
     "type headerTransport",
-    "method RoundTrip"
+    "method RoundTrip",
+    "func sameOrigin",
+    "type originTransport",
+    "method RoundTrip",
+    "type sseTransport"
    ],
-   "lines": 77,
+   "lines": 142,
    "uses": [
     "internal/core"
    ],
@@ -1695,13 +1898,15 @@
    "purpose": "Model Context Protocol client.",
    "files": [
     "internal/mcpclient/client.go",
+    "internal/mcpclient/elicit.go",
+    "internal/mcpclient/oauth.go",
     "internal/mcpclient/prompts.go",
     "internal/mcpclient/remote.go",
     "internal/mcpclient/resources.go"
    ],
-   "lines": 1091,
+   "lines": 1928,
    "fan_out": 3,
-   "fan_in": 3
+   "fan_in": 4
   },
   {
    "id": "internal/memory/ledger.go",
@@ -1802,7 +2007,7 @@
    ],
    "lines": 217,
    "fan_out": 0,
-   "fan_in": 12
+   "fan_in": 13
   },
   {
    "id": "internal/projectsnap/projectsnap.go",
@@ -1854,7 +2059,7 @@
     "type anthropicMessage",
     "type anthropicTool"
    ],
-   "lines": 885,
+   "lines": 901,
    "uses": [
     "internal/core"
    ],
@@ -1876,7 +2081,7 @@
     "func streamError",
     "type FinishError"
    ],
-   "lines": 527,
+   "lines": 596,
    "uses": [
     "internal/core"
    ],
@@ -1891,9 +2096,10 @@
    "decls": [
     "func rejectsStreamOptions",
     "func rejectsParam",
+    "func rejectsThinking",
     "func parseJSONCompletion"
    ],
-   "lines": 98,
+   "lines": 106,
    "uses": [
     "internal/core"
    ],
@@ -1990,15 +2196,37 @@
    "purpose": "Renders tool results as plain text for the wire: main output verbatim, one line of fields.",
    "decls": [
     "func ToolResultText",
+    "func renderToolResult",
     "func decodeObject",
     "func compactFields",
     "func grepLines",
     "func stringList",
     "func joinNonEmpty"
    ],
-   "lines": 153,
+   "lines": 162,
    "uses": [],
    "curated": true
+  },
+  {
+   "id": "internal/provider/websearch.go",
+   "kind": "file",
+   "package": "internal/provider",
+   "name": "websearch.go",
+   "purpose": "WebSource is one page a provider search cited.",
+   "decls": [
+    "type WebSource",
+    "type WebAnswer",
+    "const webSearchInstructions",
+    "const maxWebAnswer",
+    "func SupportsWebSearch",
+    "method WebSearch",
+    "func readResponsesSearch",
+    "func decodeResponsesSearch"
+   ],
+   "lines": 309,
+   "uses": [
+    "internal/core"
+   ]
   },
   {
    "id": "internal/provider",
@@ -2013,9 +2241,10 @@
     "internal/provider/models.go",
     "internal/provider/progress.go",
     "internal/provider/responses.go",
-    "internal/provider/tool_results.go"
+    "internal/provider/tool_results.go",
+    "internal/provider/websearch.go"
    ],
-   "lines": 2408,
+   "lines": 2819,
    "fan_out": 1,
    "fan_in": 4
   },
@@ -2035,7 +2264,7 @@
     "type StatusError",
     "method Error"
    ],
-   "lines": 383,
+   "lines": 398,
    "uses": [
     "internal/core",
     "internal/localapi",
@@ -2051,7 +2280,7 @@
    "files": [
     "internal/remote/client.go"
    ],
-   "lines": 383,
+   "lines": 398,
    "fan_out": 3,
    "fan_in": 1
   },
@@ -2106,7 +2335,7 @@
     "method ProjectAccess",
     "method projectRoot"
    ],
-   "lines": 271,
+   "lines": 356,
    "uses": [
     "internal/core",
     "internal/sandbox",
@@ -2146,6 +2375,22 @@
    "curated": true
   },
   {
+   "id": "internal/runtime/budget.go",
+   "kind": "file",
+   "package": "internal/runtime",
+   "name": "budget.go",
+   "purpose": "Budget awareness.",
+   "decls": [
+    "var budgetMarks",
+    "type budgetState",
+    "method resetBudget",
+    "method budgetNote",
+    "func shortDuration"
+   ],
+   "lines": 99,
+   "uses": []
+  },
+  {
    "id": "internal/runtime/change_tools.go",
    "kind": "file",
    "package": "internal/runtime",
@@ -2177,9 +2422,13 @@
    "decls": [
     "func checkStatusAttributable",
     "var shellKeywords",
-    "func shellList"
+    "func checksAfterChanges",
+    "func shellList",
+    "func errexitList",
+    "func setsErrexit",
+    "func stripHeredocs"
    ],
-   "lines": 162,
+   "lines": 350,
    "uses": [],
    "curated": true
   },
@@ -2193,7 +2442,7 @@
     "method CompactWith",
     "method Compact"
    ],
-   "lines": 53,
+   "lines": 54,
    "uses": [],
    "curated": true
   },
@@ -2245,7 +2494,7 @@
     "func recallDefinition",
     "const recallPage"
    ],
-   "lines": 226,
+   "lines": 325,
    "uses": [
     "internal/core",
     "internal/tools"
@@ -2443,17 +2692,50 @@
     "var effectTools",
     "type Evidence",
     "method resetOutcome",
+    "type pendingFingerprint",
+    "method settleFingerprint",
     "method markChanged",
-    "method trackOutcome",
-    "method noticeUntrackedChanges",
-    "method mayHaveChanged"
+    "method trackOutcome"
    ],
-   "lines": 470,
+   "lines": 527,
    "uses": [
     "internal/core",
     "internal/tools"
    ],
    "curated": true
+  },
+  {
+   "id": "internal/runtime/output_schema.go",
+   "kind": "file",
+   "package": "internal/runtime",
+   "name": "output_schema.go",
+   "purpose": "checkOutputSchema validates the run's final reply against the configured output schema and records the result in run_finished: structured_output when it conforms, output_error when it does not.",
+   "decls": [
+    "method checkOutputSchema"
+   ],
+   "lines": 25,
+   "uses": [
+    "internal/structured"
+   ]
+  },
+  {
+   "id": "internal/runtime/phases.go",
+   "kind": "file",
+   "package": "internal/runtime",
+   "name": "phases.go",
+   "purpose": "Phase timing: where a run's wall time goes, for measuring the live path.",
+   "decls": [
+    "var ProcessStarted",
+    "var processReported",
+    "type requestPhase",
+    "type toolPhase",
+    "type runPhases",
+    "type toolRun",
+    "func phasesEnabled",
+    "func newRunPhases"
+   ],
+   "lines": 321,
+   "uses": []
   },
   {
    "id": "internal/runtime/pinned.go",
@@ -2502,12 +2784,12 @@
     "method allowedInPlan",
     "method checkMode",
     "method localDefinitions",
-    "var unadvertisedTools"
+    "var unadvertisedTools",
+    "method providerSearch"
    ],
-   "lines": 82,
+   "lines": 96,
    "uses": [
     "internal/core",
-    "internal/webfetch",
     "internal/websearch"
    ],
    "curated": true
@@ -2540,9 +2822,10 @@
     "func questionDefinition",
     "func parseQuestion",
     "method executeQuestion",
-    "func ValidateQuestionReply"
+    "func ValidateQuestionReply",
+    "method AskForIntegration"
    ],
-   "lines": 144,
+   "lines": 170,
    "uses": [
     "internal/core",
     "internal/tools"
@@ -2564,7 +2847,7 @@
     "func readOnlySegment",
     "func splitShell"
    ],
-   "lines": 190,
+   "lines": 203,
    "uses": [],
    "curated": true
   },
@@ -2589,6 +2872,22 @@
    "curated": true
   },
   {
+   "id": "internal/runtime/redact_output.go",
+   "kind": "file",
+   "package": "internal/runtime",
+   "name": "redact_output.go",
+   "purpose": "redactedOutput are the tools whose results are command output (or logs of it), redacted before the journal and the model see them.",
+   "decls": [
+    "var redactedOutput",
+    "func secretEnvValues",
+    "func redactOutput"
+   ],
+   "lines": 41,
+   "uses": [
+    "internal/core"
+   ]
+  },
+  {
    "id": "internal/runtime/repeat.go",
    "kind": "file",
    "package": "internal/runtime",
@@ -2597,10 +2896,13 @@
    "decls": [
     "const repeatLimit",
     "const repeatStopped",
+    "const alternateStopped",
     "method checkRepeat",
+    "func alternating",
+    "method askStuck",
     "func callKey"
    ],
-   "lines": 67,
+   "lines": 101,
    "uses": [
     "internal/core"
    ],
@@ -2642,10 +2944,10 @@
     "method chargeFailed",
     "var errRunTokens",
     "method tokenBudgetErr",
-    "method completeRoutes",
-    "const providerCooldown"
+    "var errRunCost",
+    "method completeRoutes"
    ],
-   "lines": 365,
+   "lines": 437,
    "uses": [
     "internal/core",
     "internal/provider"
@@ -2668,7 +2970,7 @@
     "method event",
     "method commit"
    ],
-   "lines": 1802,
+   "lines": 2087,
    "uses": [
     "internal/commands",
     "internal/core",
@@ -2690,9 +2992,10 @@
    "name": "sandbox_policy.go",
    "purpose": "Builds the sandbox policy (writable and protected folders).",
    "decls": [
+    "var credentialDirs",
     "func sandboxPolicy"
    ],
-   "lines": 58,
+   "lines": 63,
    "uses": [
     "internal/core",
     "internal/sandbox"
@@ -2738,6 +3041,24 @@
    "curated": true
   },
   {
+   "id": "internal/runtime/steer.go",
+   "kind": "file",
+   "package": "internal/runtime",
+   "name": "steer.go",
+   "purpose": "maxSteering bounds messages waiting for the next request.",
+   "decls": [
+    "const maxSteering",
+    "method Steer",
+    "method openSteering",
+    "method steeringPending",
+    "method deliverSteering"
+   ],
+   "lines": 58,
+   "uses": [
+    "internal/core"
+   ]
+  },
+  {
    "id": "internal/runtime/subagents.go",
    "kind": "file",
    "package": "internal/runtime",
@@ -2753,7 +3074,7 @@
     "func parseTask",
     "method childConfiguration"
    ],
-   "lines": 352,
+   "lines": 363,
    "uses": [
     "internal/core",
     "internal/session",
@@ -2761,6 +3082,22 @@
     "internal/tools"
    ],
    "curated": true
+  },
+  {
+   "id": "internal/runtime/taint.go",
+   "kind": "file",
+   "package": "internal/runtime",
+   "name": "taint.go",
+   "purpose": "noteUntrusted marks the run tainted once a tool returned content from outside the project and the user: web pages, search results, MCP output.",
+   "decls": [
+    "method noteUntrusted",
+    "method egress"
+   ],
+   "lines": 30,
+   "uses": [
+    "internal/core",
+    "internal/tools"
+   ]
   },
   {
    "id": "internal/runtime/todo.go",
@@ -2778,7 +3115,7 @@
     "method executeTodos",
     "method taskContext"
    ],
-   "lines": 137,
+   "lines": 169,
    "uses": [
     "internal/core",
     "internal/tools"
@@ -2794,7 +3131,7 @@
    "decls": [
     "method RunShell"
    ],
-   "lines": 98,
+   "lines": 100,
    "uses": [
     "internal/core",
     "internal/tools"
@@ -2829,6 +3166,7 @@
     "internal/runtime/access.go",
     "internal/runtime/agent_mention.go",
     "internal/runtime/auto_title.go",
+    "internal/runtime/budget.go",
     "internal/runtime/change_tools.go",
     "internal/runtime/check_status.go",
     "internal/runtime/compact.go",
@@ -2845,6 +3183,8 @@
     "internal/runtime/mcp_prompts.go",
     "internal/runtime/memory.go",
     "internal/runtime/outcome.go",
+    "internal/runtime/output_schema.go",
+    "internal/runtime/phases.go",
     "internal/runtime/pinned.go",
     "internal/runtime/plan_exit.go",
     "internal/runtime/policy.go",
@@ -2852,6 +3192,7 @@
     "internal/runtime/question.go",
     "internal/runtime/readonly.go",
     "internal/runtime/recall_replay.go",
+    "internal/runtime/redact_output.go",
     "internal/runtime/repeat.go",
     "internal/runtime/request_cap.go",
     "internal/runtime/routing.go",
@@ -2859,12 +3200,14 @@
     "internal/runtime/sandbox_policy.go",
     "internal/runtime/session_changes.go",
     "internal/runtime/skill.go",
+    "internal/runtime/steer.go",
     "internal/runtime/subagents.go",
+    "internal/runtime/taint.go",
     "internal/runtime/todo.go",
     "internal/runtime/user_shell.go",
     "internal/runtime/verify.go"
    ],
-   "lines": 6822,
+   "lines": 8320,
    "fan_out": 16,
    "fan_in": 4
   },
@@ -2903,9 +3246,10 @@
    "purpose": "Runs commands inside a Docker container.",
    "decls": [
     "var containerName",
+    "func ContainerCLI",
     "func wrapContainer"
    ],
-   "lines": 45,
+   "lines": 62,
    "uses": [],
    "curated": true
   },
@@ -2960,7 +3304,7 @@
     "internal/sandbox/sandbox.go",
     "internal/sandbox/sandbox_darwin.go"
    ],
-   "lines": 315,
+   "lines": 332,
    "fan_out": 0,
    "fan_in": 5
   },
@@ -3119,7 +3463,7 @@
     "func Export",
     "func Import"
    ],
-   "lines": 404,
+   "lines": 423,
    "uses": [
     "internal/core",
     "internal/platform"
@@ -3145,6 +3489,23 @@
     "internal/core"
    ],
    "curated": true
+  },
+  {
+   "id": "internal/session/recent.go",
+   "kind": "file",
+   "package": "internal/session",
+   "name": "recent.go",
+   "purpose": "MessageRecord is a journaled message with the record it came from: its position in the journal and its time (zero for version 1 records, which carry none).",
+   "decls": [
+    "type MessageRecord",
+    "method Len",
+    "method RecentMessages",
+    "method Last"
+   ],
+   "lines": 73,
+   "uses": [
+    "internal/core"
+   ]
   },
   {
    "id": "internal/session/redact.go",
@@ -3199,7 +3560,7 @@
     "type Store",
     "var ErrReadOnly"
    ],
-   "lines": 429,
+   "lines": 503,
    "uses": [
     "internal/platform"
    ],
@@ -3252,9 +3613,10 @@
     "type UserTurn",
     "func isUserRecord",
     "func userRecordContent",
-    "method RecentUserTurns"
+    "method RecentUserTurns",
+    "method Prompts"
    ],
-   "lines": 55,
+   "lines": 69,
    "uses": [
     "internal/core"
    ],
@@ -3273,6 +3635,7 @@
     "internal/session/meta.go",
     "internal/session/portable.go",
     "internal/session/preview.go",
+    "internal/session/recent.go",
     "internal/session/redact.go",
     "internal/session/salvage.go",
     "internal/session/session.go",
@@ -3280,7 +3643,7 @@
     "internal/session/transcript.go",
     "internal/session/user_turns.go"
    ],
-   "lines": 2105,
+   "lines": 2285,
    "fan_out": 2,
    "fan_in": 7
   },
@@ -3396,7 +3759,7 @@
    ],
    "lines": 157,
    "fan_out": 0,
-   "fan_in": 1
+   "fan_in": 2
   },
   {
    "id": "internal/testutil/fifo_unix.go",
@@ -3552,7 +3915,7 @@
     "var cacheDirs",
     "method Fingerprint"
    ],
-   "lines": 94,
+   "lines": 93,
    "uses": [],
    "curated": true
   },
@@ -3618,9 +3981,12 @@
     "type ignoreFilter",
     "func newIgnoreFilter",
     "method load",
-    "method skip"
+    "method skip",
+    "method walk",
+    "method walkDir",
+    "func readDirSorted"
    ],
-   "lines": 67,
+   "lines": 160,
    "uses": [
     "internal/ignore"
    ],
@@ -3663,7 +4029,7 @@
     "func isJobTool",
     "method prepareJob"
    ],
-   "lines": 365,
+   "lines": 503,
    "uses": [
     "internal/platform",
     "internal/sandbox"
@@ -3685,6 +4051,20 @@
    "curated": true
   },
   {
+   "id": "internal/tools/package_timeout.go",
+   "kind": "file",
+   "package": "internal/tools",
+   "name": "package_timeout.go",
+   "purpose": "minPackageTimeout is the shortest limit a system package manager gets: stopping one midway (for example dpkg while it unpacks) leaves the machine's package database broken for every later command, which is worse than wa\u2026",
+   "decls": [
+    "const minPackageTimeout",
+    "var packageManagers",
+    "func runsPackageManager"
+   ],
+   "lines": 35,
+   "uses": []
+  },
+  {
    "id": "internal/tools/patch.go",
    "kind": "file",
    "package": "internal/tools",
@@ -3700,7 +4080,7 @@
     "type patchChange",
     "func decodePatch"
    ],
-   "lines": 670,
+   "lines": 724,
    "uses": [
     "internal/platform"
    ],
@@ -3718,14 +4098,28 @@
     "type captureWriter",
     "method Write",
     "method text",
-    "method shell"
+    "method shell",
+    "var usualSubstitutes",
+    "func missingProgramHint"
    ],
-   "lines": 246,
+   "lines": 282,
    "uses": [
     "internal/platform",
     "internal/sandbox"
    ],
    "curated": true
+  },
+  {
+   "id": "internal/tools/rank.go",
+   "kind": "file",
+   "package": "internal/tools",
+   "name": "rank.go",
+   "purpose": "fileRank is a personalized PageRank over files: file A links to file B for each distinct name A uses that B declares (the repo-map ranking of Aider, and graph localization as in RepoGraph and LocAgent).",
+   "decls": [
+    "func fileRank"
+   ],
+   "lines": 86,
+   "uses": []
   },
   {
    "id": "internal/tools/related.go",
@@ -3760,7 +4154,7 @@
     "type mapArgs",
     "type mapSymbol"
    ],
-   "lines": 383,
+   "lines": 402,
    "uses": [
     "internal/platform"
    ],
@@ -3813,7 +4207,7 @@
     "type args",
     "func New"
    ],
-   "lines": 948,
+   "lines": 1180,
    "uses": [
     "internal/platform",
     "internal/sandbox"
@@ -3839,15 +4233,17 @@
     "internal/tools/job_registry.go",
     "internal/tools/jobs.go",
     "internal/tools/line_edit.go",
+    "internal/tools/package_timeout.go",
     "internal/tools/patch.go",
     "internal/tools/process.go",
+    "internal/tools/rank.go",
     "internal/tools/related.go",
     "internal/tools/repomap.go",
     "internal/tools/repomap_langs.go",
     "internal/tools/shell_unix.go",
     "internal/tools/tools.go"
    ],
-   "lines": 4439,
+   "lines": 5131,
    "fan_out": 3,
    "fan_in": 9
   },
@@ -3867,7 +4263,7 @@
     "method cycleAccess",
     "func coveringLevel"
    ],
-   "lines": 143,
+   "lines": 146,
    "uses": [
     "internal/core",
     "internal/sandbox"
@@ -3948,16 +4344,16 @@
    "name": "details.go",
    "purpose": "Tool output markers and the /details modes.",
    "decls": [
+    "const summaryOutputLines",
     "func toolResultLines",
     "func fetchedPageLines",
     "func itoa",
     "type detailsMode",
     "func withDetails",
     "method toggleDetails",
-    "method displayLog",
-    "func lastLineIsToolOutput"
+    "method displayLog"
    ],
-   "lines": 133,
+   "lines": 139,
    "uses": [],
    "curated": true
   },
@@ -4102,7 +4498,7 @@
     "type backdropSetter",
     "type hostModel"
    ],
-   "lines": 325,
+   "lines": 332,
    "uses": [],
    "curated": true
   },
@@ -4144,7 +4540,7 @@
     "method noteReviewWidth",
     "method reviewRows"
    ],
-   "lines": 678,
+   "lines": 739,
    "uses": [],
    "curated": true
   },
@@ -4164,9 +4560,25 @@
     "func transcriptRows",
     "func bracketTag"
    ],
-   "lines": 508,
+   "lines": 614,
    "uses": [],
    "curated": true
+  },
+  {
+   "id": "internal/tui/mcp_signin.go",
+   "kind": "file",
+   "package": "internal/tui",
+   "name": "mcp_signin.go",
+   "purpose": "OpenBrowser shows a page in the user's browser, best effort, and reports whether one opened.",
+   "decls": [
+    "var OpenBrowser",
+    "type mcpSignInMsg",
+    "method mcpSignIn"
+   ],
+   "lines": 108,
+   "uses": [
+    "internal/mcpclient"
+   ]
   },
   {
    "id": "internal/tui/mouse.go",
@@ -4218,7 +4630,7 @@
     "method paletteKey",
     "method paletteView"
    ],
-   "lines": 245,
+   "lines": 246,
    "uses": [],
    "curated": true
   },
@@ -4254,7 +4666,7 @@
     "method Update",
     "method View"
    ],
-   "lines": 146,
+   "lines": 152,
    "uses": [],
    "curated": true
   },
@@ -4336,7 +4748,7 @@
     "method unqueueLast",
     "method submitQueued"
    ],
-   "lines": 199,
+   "lines": 212,
    "uses": [
     "internal/commands"
    ],
@@ -4372,7 +4784,7 @@
     "method failureLine",
     "method restoreLastRun"
    ],
-   "lines": 130,
+   "lines": 136,
    "uses": [
     "internal/core",
     "internal/session"
@@ -4481,6 +4893,25 @@
    "curated": true
   },
   {
+   "id": "internal/tui/style.go",
+   "kind": "file",
+   "package": "internal/tui",
+   "name": "style.go",
+   "purpose": "Inline Markdown styling travels through wrapping as zero-width format characters (they survive Safe and measure zero cells) and becomes trusted color sequences only when a row is cached for display.",
+   "decls": [
+    "var styleMarks",
+    "func hasStyleMarks",
+    "func styledRow",
+    "var toolVerbs",
+    "func toolVerb",
+    "const diffRowLimit",
+    "func editDiffLines",
+    "func splitLines"
+   ],
+   "lines": 361,
+   "uses": []
+  },
+  {
    "id": "internal/tui/syntax.go",
    "kind": "file",
    "package": "internal/tui",
@@ -4489,7 +4920,7 @@
    "decls": [
     "func highlightCode"
    ],
-   "lines": 71,
+   "lines": 78,
    "uses": [],
    "curated": true
   },
@@ -4524,7 +4955,7 @@
     "func applyTheme",
     "func init"
    ],
-   "lines": 98,
+   "lines": 106,
    "uses": [
     "internal/core"
    ],
@@ -4575,14 +5006,10 @@
     "const stampMark",
     "func stampLine",
     "func withStamps",
-    "func userPromptTimes",
-    "func popTime",
     "method toggleTimestamps"
    ],
-   "lines": 77,
-   "uses": [
-    "internal/session"
-   ],
+   "lines": 44,
+   "uses": [],
    "curated": true
   },
   {
@@ -4601,7 +5028,7 @@
     "func toolResultText",
     "func listingText"
    ],
-   "lines": 383,
+   "lines": 448,
    "uses": [
     "internal/core"
    ],
@@ -4619,11 +5046,11 @@
     "type permissionMsg",
     "type mcpPromptsMsg",
     "type doneMsg",
+    "type toolCall",
     "type model",
-    "func Safe",
-    "method Init"
+    "func Safe"
    ],
-   "lines": 1815,
+   "lines": 1910,
    "uses": [
     "internal/commands",
     "internal/core",
@@ -4677,6 +5104,7 @@
     "internal/tui/jobs.go",
     "internal/tui/layout.go",
     "internal/tui/markdown.go",
+    "internal/tui/mcp_signin.go",
     "internal/tui/mouse.go",
     "internal/tui/options.go",
     "internal/tui/palette.go",
@@ -4693,6 +5121,7 @@
     "internal/tui/snapshots.go",
     "internal/tui/spinner.go",
     "internal/tui/status.go",
+    "internal/tui/style.go",
     "internal/tui/syntax.go",
     "internal/tui/tables.go",
     "internal/tui/theme.go",
@@ -4703,8 +5132,8 @@
     "internal/tui/tui.go",
     "internal/tui/workspace.go"
    ],
-   "lines": 9734,
-   "fan_out": 10,
+   "lines": 10554,
+   "fan_out": 11,
    "fan_in": 1
   },
   {
@@ -4723,7 +5152,7 @@
     "func New",
     "func NewAllowingPrivate"
    ],
-   "lines": 372,
+   "lines": 528,
    "uses": [
     "internal/core",
     "internal/tools"
@@ -4751,16 +5180,58 @@
    "curated": true
   },
   {
+   "id": "internal/webfetch/render.go",
+   "kind": "file",
+   "package": "internal/webfetch",
+   "name": "render.go",
+   "purpose": "Rendering runs a headless Chromium-family browser on the page, with every connection it makes (the page, its scripts, images, XHR) sent through a loopback proxy that applies webfetch's address rule: the browser gets no \u2026",
+   "decls": [
+    "func browserCandidates",
+    "func FindBrowser",
+    "method SetBrowser",
+    "method CanRender",
+    "type proxy",
+    "func newProxy",
+    "method address",
+    "method track"
+   ],
+   "lines": 307,
+   "uses": [
+    "internal/platform"
+   ]
+  },
+  {
+   "id": "internal/webfetch/selector.go",
+   "kind": "file",
+   "package": "internal/webfetch",
+   "name": "selector.go",
+   "purpose": "A selector is a small CSS subset: comma-separated groups of compound selectors joined by descendant (space) or child (>) combinators; a compound is a tag or *, then any #id, .class, [attr] or [attr=value].",
+   "decls": [
+    "type selector",
+    "type step",
+    "var errSelector",
+    "func parseSelector",
+    "func tokenizeSelector",
+    "func identChar",
+    "func readIdent",
+    "func parseCompound"
+   ],
+   "lines": 378,
+   "uses": []
+  },
+  {
    "id": "internal/webfetch",
    "kind": "package",
    "layer": "capabilities",
    "purpose": "Web page fetching and HTML conversion.",
    "files": [
     "internal/webfetch/client.go",
-    "internal/webfetch/html.go"
+    "internal/webfetch/html.go",
+    "internal/webfetch/render.go",
+    "internal/webfetch/selector.go"
    ],
-   "lines": 958,
-   "fan_out": 2,
+   "lines": 1799,
+   "fan_out": 3,
    "fan_in": 1
   },
   {
@@ -4776,9 +5247,10 @@
     "func parse",
     "func Prepare",
     "func Search",
-    "func clip"
+    "func clip",
+    "type ProviderSearcher"
    ],
-   "lines": 137,
+   "lines": 176,
    "uses": [
     "internal/core",
     "internal/tools"
@@ -4793,7 +5265,7 @@
    "files": [
     "internal/websearch/websearch.go"
    ],
-   "lines": 137,
+   "lines": 176,
    "fan_out": 2,
    "fan_in": 1
   }
@@ -4811,6 +5283,11 @@
    "files": [
     "main.go"
    ]
+  },
+  {
+   "from": "cmd/bench",
+   "to": "cmd/bench/cheat.go",
+   "kind": "contains"
   },
   {
    "from": "cmd/bench",
@@ -4845,6 +5322,7 @@
    "to": "internal/sandbox",
    "kind": "imports",
    "files": [
+    "container.go",
     "main.go"
    ]
   },
@@ -4920,6 +5398,11 @@
   },
   {
    "from": "cmd/harness",
+   "to": "cmd/harness/mcp_add.go",
+   "kind": "contains"
+  },
+  {
+   "from": "cmd/harness",
    "to": "cmd/harness/mcp_list.go",
    "kind": "contains"
   },
@@ -4940,6 +5423,11 @@
   },
   {
    "from": "cmd/harness",
+   "to": "cmd/harness/parallel.go",
+   "kind": "contains"
+  },
+  {
+   "from": "cmd/harness",
    "to": "cmd/harness/pickers.go",
    "kind": "contains"
   },
@@ -4951,6 +5439,11 @@
   {
    "from": "cmd/harness",
    "to": "cmd/harness/remote_attach.go",
+   "kind": "contains"
+  },
+  {
+   "from": "cmd/harness",
+   "to": "cmd/harness/replay.go",
    "kind": "contains"
   },
   {
@@ -4995,6 +5488,16 @@
   },
   {
    "from": "cmd/harness",
+   "to": "cmd/harness/watch.go",
+   "kind": "contains"
+  },
+  {
+   "from": "cmd/harness",
+   "to": "cmd/harness/watch_shell_unix.go",
+   "kind": "contains"
+  },
+  {
+   "from": "cmd/harness",
    "to": "cmd/harness/workspaces.go",
    "kind": "contains"
   },
@@ -5026,6 +5529,7 @@
     "connect.go",
     "launcher.go",
     "main.go",
+    "mcp_add.go",
     "mcp_list.go",
     "memory.go",
     "models.go",
@@ -5035,6 +5539,7 @@
     "sessions.go",
     "stats.go",
     "uninstall.go",
+    "watch.go",
     "workspaces.go"
    ]
   },
@@ -5060,7 +5565,8 @@
    "to": "internal/mcpclient",
    "kind": "imports",
    "files": [
-    "main.go"
+    "main.go",
+    "mcp_list.go"
    ]
   },
   {
@@ -5076,7 +5582,9 @@
    "to": "internal/platform",
    "kind": "imports",
    "files": [
-    "connect.go"
+    "chatgpt_auth.go",
+    "connect.go",
+    "watch.go"
    ]
   },
   {
@@ -5142,6 +5650,7 @@
     "launcher.go",
     "main.go",
     "remote_attach.go",
+    "replay.go",
     "salvage_offer.go",
     "sessions.go",
     "sessions_table.go",
@@ -5155,6 +5664,14 @@
    "kind": "imports",
    "files": [
     "changes.go"
+   ]
+  },
+  {
+   "from": "cmd/harness",
+   "to": "internal/structured",
+   "kind": "imports",
+   "files": [
+    "main.go"
    ]
   },
   {
@@ -5178,14 +5695,17 @@
     "connect.go",
     "launcher.go",
     "main.go",
+    "mcp_add.go",
     "mcp_list.go",
     "model_cache.go",
+    "parallel.go",
     "pickers.go",
     "remote_attach.go",
     "sessions.go",
     "sessions_table.go",
     "snapshots.go",
-    "stats.go"
+    "stats.go",
+    "watch.go"
    ]
   },
   {
@@ -5355,6 +5875,16 @@
   },
   {
    "from": "internal/core",
+   "to": "internal/core/mcp_credentials.go",
+   "kind": "contains"
+  },
+  {
+   "from": "internal/core",
+   "to": "internal/core/mcp_settings.go",
+   "kind": "contains"
+  },
+  {
+   "from": "internal/core",
    "to": "internal/core/product.go",
    "kind": "contains"
   },
@@ -5425,6 +5955,7 @@
    "files": [
     "chatgpt_auth.go",
     "config.go",
+    "mcp_credentials.go",
     "user_settings.go"
    ]
   },
@@ -5544,6 +6075,16 @@
   },
   {
    "from": "internal/mcpclient",
+   "to": "internal/mcpclient/elicit.go",
+   "kind": "contains"
+  },
+  {
+   "from": "internal/mcpclient",
+   "to": "internal/mcpclient/oauth.go",
+   "kind": "contains"
+  },
+  {
+   "from": "internal/mcpclient",
    "to": "internal/mcpclient/prompts.go",
    "kind": "contains"
   },
@@ -5563,6 +6104,8 @@
    "kind": "imports",
    "files": [
     "client.go",
+    "elicit.go",
+    "oauth.go",
     "prompts.go",
     "remote.go",
     "resources.go"
@@ -5676,6 +6219,11 @@
   },
   {
    "from": "internal/provider",
+   "to": "internal/provider/websearch.go",
+   "kind": "contains"
+  },
+  {
+   "from": "internal/provider",
    "to": "internal/core",
    "kind": "imports",
    "files": [
@@ -5684,7 +6232,8 @@
     "completion_json.go",
     "models.go",
     "progress.go",
-    "responses.go"
+    "responses.go",
+    "websearch.go"
    ]
   },
   {
@@ -5750,6 +6299,11 @@
   {
    "from": "internal/runtime",
    "to": "internal/runtime/auto_title.go",
+   "kind": "contains"
+  },
+  {
+   "from": "internal/runtime",
+   "to": "internal/runtime/budget.go",
    "kind": "contains"
   },
   {
@@ -5834,6 +6388,16 @@
   },
   {
    "from": "internal/runtime",
+   "to": "internal/runtime/output_schema.go",
+   "kind": "contains"
+  },
+  {
+   "from": "internal/runtime",
+   "to": "internal/runtime/phases.go",
+   "kind": "contains"
+  },
+  {
+   "from": "internal/runtime",
    "to": "internal/runtime/pinned.go",
    "kind": "contains"
   },
@@ -5865,6 +6429,11 @@
   {
    "from": "internal/runtime",
    "to": "internal/runtime/recall_replay.go",
+   "kind": "contains"
+  },
+  {
+   "from": "internal/runtime",
+   "to": "internal/runtime/redact_output.go",
    "kind": "contains"
   },
   {
@@ -5904,7 +6473,17 @@
   },
   {
    "from": "internal/runtime",
+   "to": "internal/runtime/steer.go",
+   "kind": "contains"
+  },
+  {
+   "from": "internal/runtime",
    "to": "internal/runtime/subagents.go",
+   "kind": "contains"
+  },
+  {
+   "from": "internal/runtime",
+   "to": "internal/runtime/taint.go",
    "kind": "contains"
   },
   {
@@ -5954,13 +6533,16 @@
     "policy.go",
     "question.go",
     "recall_replay.go",
+    "redact_output.go",
     "repeat.go",
     "request_cap.go",
     "routing.go",
     "runtime.go",
     "sandbox_policy.go",
     "skill.go",
+    "steer.go",
     "subagents.go",
+    "taint.go",
     "todo.go",
     "user_shell.go",
     "verify.go"
@@ -6066,6 +6648,7 @@
    "to": "internal/structured",
    "kind": "imports",
    "files": [
+    "output_schema.go",
     "subagents.go"
    ]
   },
@@ -6090,6 +6673,7 @@
     "runtime.go",
     "skill.go",
     "subagents.go",
+    "taint.go",
     "todo.go",
     "user_shell.go",
     "verify.go"
@@ -6101,7 +6685,6 @@
    "kind": "imports",
    "files": [
     "fetch_artifact.go",
-    "policy.go",
     "runtime.go"
    ]
   },
@@ -6186,6 +6769,11 @@
   },
   {
    "from": "internal/session",
+   "to": "internal/session/recent.go",
+   "kind": "contains"
+  },
+  {
+   "from": "internal/session",
    "to": "internal/session/redact.go",
    "kind": "contains"
   },
@@ -6223,6 +6811,7 @@
     "html.go",
     "portable.go",
     "preview.go",
+    "recent.go",
     "redact.go",
     "transcript.go",
     "user_turns.go"
@@ -6359,12 +6948,22 @@
   },
   {
    "from": "internal/tools",
+   "to": "internal/tools/package_timeout.go",
+   "kind": "contains"
+  },
+  {
+   "from": "internal/tools",
    "to": "internal/tools/patch.go",
    "kind": "contains"
   },
   {
    "from": "internal/tools",
    "to": "internal/tools/process.go",
+   "kind": "contains"
+  },
+  {
+   "from": "internal/tools",
+   "to": "internal/tools/rank.go",
    "kind": "contains"
   },
   {
@@ -6511,6 +7110,11 @@
   },
   {
    "from": "internal/tui",
+   "to": "internal/tui/mcp_signin.go",
+   "kind": "contains"
+  },
+  {
+   "from": "internal/tui",
    "to": "internal/tui/mouse.go",
    "kind": "contains"
   },
@@ -6587,6 +7191,11 @@
   {
    "from": "internal/tui",
    "to": "internal/tui/status.go",
+   "kind": "contains"
+  },
+  {
+   "from": "internal/tui",
+   "to": "internal/tui/style.go",
    "kind": "contains"
   },
   {
@@ -6678,6 +7287,14 @@
   },
   {
    "from": "internal/tui",
+   "to": "internal/mcpclient",
+   "kind": "imports",
+   "files": [
+    "mcp_signin.go"
+   ]
+  },
+  {
+   "from": "internal/tui",
    "to": "internal/projectsnap",
    "kind": "imports",
    "files": [
@@ -6720,7 +7337,6 @@
     "rename.go",
     "run_result.go",
     "select.go",
-    "timestamps.go",
     "tui.go"
    ]
   },
@@ -6745,10 +7361,28 @@
   },
   {
    "from": "internal/webfetch",
+   "to": "internal/webfetch/render.go",
+   "kind": "contains"
+  },
+  {
+   "from": "internal/webfetch",
+   "to": "internal/webfetch/selector.go",
+   "kind": "contains"
+  },
+  {
+   "from": "internal/webfetch",
    "to": "internal/core",
    "kind": "imports",
    "files": [
     "client.go"
+   ]
+  },
+  {
+   "from": "internal/webfetch",
+   "to": "internal/platform",
+   "kind": "imports",
+   "files": [
+    "render.go"
    ]
   },
   {

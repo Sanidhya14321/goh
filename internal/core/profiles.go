@@ -128,7 +128,11 @@ func (c *Config) applyEnvironment() error {
 				return fmt.Errorf("%s: %w", key, err)
 			}
 			*p = n
+			if key == "HARNESS_OUTPUT_BUDGET" {
+				c.OutputBudgetSet = true
+			}
 		}
 	}
+	c.DefaultOutputBudget()
 	return nil
 }

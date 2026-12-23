@@ -79,6 +79,8 @@ type Agent struct {
 	// this process (`goh attach`). Its events and input requests still go
 	// through Emit, Approve and Ask; local-only operations are refused.
 	Remote func(ctx context.Context, prompt string) (status string, err error)
+	// RemoteSteer, set with Remote, sends steering text to the server's run.
+	RemoteSteer func(text string) error
 	// RemoteRefresh, when set, reloads the attached view of the server's
 	// session. Interfaces call it on their own event loop after a remote
 	// run ends, so the view is never replaced while it is being read.

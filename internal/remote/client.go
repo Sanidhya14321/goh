@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Sanidhya14321/goh/internal/core"
@@ -24,6 +25,7 @@ import (
 
 // Client talks to one server.
 type Client struct {
+	runID atomic.Value // string: the run being streamed, "" between runs
 	base  *url.URL
 	token string
 	http  *http.Client
@@ -189,6 +191,17 @@ type Handlers struct {
 	Ask     func(context.Context, core.QuestionRequest) (core.QuestionReply, error)
 }
 
+// Steer sends text into the run Run is streaming.
+func (c *Client) Steer(text string) error {
+	id, _ := c.runID.Load().(string)
+	if id == "" {
+		return errors.New("no run is active")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	return c.call(ctx, http.MethodPost, "/v1/runs/"+url.PathEscape(id)+"/steer", map[string]any{"prompt": text}, nil, http.StatusAccepted)
+}
+
 // Run sends prompt to session and relays the run until it ends. Cancelling
 // ctx asks the server to cancel the run and waits for it to finish. The
 // returned status is the run's own (completed, cancelled, failed and so on).
@@ -208,6 +221,7 @@ func (c *Client) Run(ctx context.Context, sessionID, prompt string, acknowledge 
 		mu.Lock()
 		if runID == "" {
 			runID = id
+			c.runID.Store(id)
 		}
 		mu.Unlock()
 	}
@@ -216,6 +230,7 @@ func (c *Client) Run(ctx context.Context, sessionID, prompt string, acknowledge 
 		defer mu.Unlock()
 		return runID
 	}
+	defer c.runID.Store("")
 	// Watch for cancellation from the start: the server may hold the
 	// response headers. Before the run is known, dropping the connection
 	// cancels it (the server's run ends with its request).

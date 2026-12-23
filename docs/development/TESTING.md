@@ -25,6 +25,7 @@ The terminal suites live in `scripts/e2e/`:
 | `test_attach.py` | `goh serve` plus `goh attach` |
 | `test_salvage.py` | A damaged session: the recovery question on the normal terminal, then the recovered chat |
 | `test_acp.py` | The editor protocol over stdio |
+| `test_stress.py` | Concurrent runs against a strict local Claude endpoint with injected overloads, rate limits and dropped streams (`--runs`, `--edits`) |
 
 `test_openai_live.py` and `test_openai_live_extra.py` make real requests with the saved ChatGPT
 sign-in. They are never run in CI; run them only when you intend to spend quota.
