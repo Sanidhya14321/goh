@@ -169,6 +169,10 @@ and most of these tasks produce documents and data. Two replacements did not hel
 led to no immediate edit in 28 replayed endings. The `independent-review` experiment, on six document tasks (one attempt),
 reported no problem although all six results failed, and scored 14.2% against 20.3% for round 4 on those tasks.
 
+Thinking on (`medium`, 8,192-token replies, round 4 code, those six tasks, 2 attempts) scored 23.8% against 24.3% for the
+baseline with thinking off (-0.4, -6.5 to +5.2). 9 of its 12 runs ended as `failed` on an empty reply after the files were
+written, because the model left its closing words in its thinking; goh now asks again. Not yet rerun with that fix.
+
 ## Running
 
 ```sh

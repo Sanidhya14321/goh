@@ -156,6 +156,7 @@ type Agent struct {
 	verifyFailed      bool
 	completionChecked bool
 	cutOffs           int       // replies this run that hit the output limit
+	emptyReplies      int       // empty replies in a row
 	redirects         int       // stuck calls this run answered with "try something else"
 	dataChecked       bool      // data files were checked before finishing this run
 	runStart          time.Time // when this run began, for the files it changed
@@ -866,8 +867,16 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 			// Not committed: an empty assistant message is invalid history
 			// for some providers (Anthropic) and would break the session.
 			a.event("assistant_completed", a.completedData(reply))
-			return "failed", errors.New("the model returned an empty reply; nothing was done")
+			if a.emptyReplies < emptyReplyRetries {
+				a.emptyReplies++
+				if e := a.commit(core.Message{Role: "user", Content: emptyReplyPrompt, Automatic: true}); e != nil {
+					return "failed", e
+				}
+				continue
+			}
+			return "failed", errors.New("the model kept returning empty replies; changes made before that are kept")
 		}
+		a.emptyReplies = 0
 		if e = a.commit(reply.Message); e != nil {
 			return "failed", e
 		}

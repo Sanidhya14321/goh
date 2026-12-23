@@ -63,7 +63,7 @@ type Evidence struct {
 func (a *Agent) resetOutcome(fingerprint bool) {
 	a.changedFiles, a.verifiedAfterChange, a.changeUnknown = false, false, false
 	a.repairsUsed, a.verifyFailed, a.completionChecked, a.wroteTestDouble = 0, false, false, false
-	a.recited, a.dataChecked, a.cutOffs, a.redirects, a.runStart = false, false, 0, 0, time.Now()
+	a.recited, a.dataChecked, a.cutOffs, a.emptyReplies, a.redirects, a.runStart = false, false, 0, 0, 0, time.Now()
 	a.narrowTestPassed, a.fullTestPassed = false, false
 	a.evidence, a.failedChecks, a.changedPaths, a.reviewed, a.tainted = nil, nil, nil, false, false
 	a.escalatedModel, a.escalatedConfig = nil, core.Config{}
@@ -331,6 +331,11 @@ const completionCheckPrompt = "[Automatic check, not a new request] You changed 
 const outputLimitRetries = 2
 
 const outputLimitPrompt = "[Automatic note, not a new request] Your last reply was longer than the output limit, so it was cut off and discarded: none of it was run or saved. Continue the task with short replies. Do not work through the data in your reply: write a script that computes the result and run it. Write a long file in parts, over several calls."
+
+// emptyReplyRetries is how many empty replies in a row a run survives.
+const emptyReplyRetries = 2
+
+const emptyReplyPrompt = "[Automatic note, not a new request] Your last reply had no visible text and no tool call; text in your thinking is not shown to anyone. If work remains, make the next tool call now. If the task is done, say in a sentence or two what you did."
 
 const dataCheckPrompt = "[Automatic check, not a new request] These data files, changed in this run, cannot be read as their format, so whatever reads them next will fail. Fix the file, or the script that writes it and run it again. If one is broken on purpose, leave it and say so.\n"
 

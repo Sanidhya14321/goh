@@ -8,6 +8,7 @@ Each entry lists user-visible changes; evidence for each is in
 
 **Longer jobs with small models**
 - A reply cut off at the output limit no longer ends the run. goh drops it, tells the model to work in smaller steps and continues, at most twice per run; then the run ends as `budget_exhausted` as before.
+- An empty reply no longer ends the run as `failed` at once. goh asks the model to go on or say it is done, at most twice in a row. Thinking models often leave their closing words in the thinking only: this failed 9 of 12 benchmark runs whose files were already written.
 - goh checks that the JSON, JSONL, CSV and TSV files a run writes can be read. A broken one is shown to the model in the write result, and once more before the run finishes. For a table row it lists each value beside its column, so a missing or split value is visible. `completion_check: false` turns off the second check.
 - **Changed:** in an unattended run, a call repeated three times in a row (or two calls alternating) is refused and the model is told to try something else. The run stops as `needs_permission` only after three such refusals; before, the first one ended it.
 - `write_file` says so when it replaced a file of 20 lines or more and at least 80% was unchanged, or when nothing changed, and points to `edit_file`. In a benchmark, 81 of a small model's 101 whole-file rewrites were like that.
