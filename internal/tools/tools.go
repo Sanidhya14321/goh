@@ -211,7 +211,7 @@ func baseDefinitions() []Definition {
 		{"glob", "Find files by glob pattern (*, ?, [..], **, {a,b}), optionally under path. Returns up to 100 sorted paths.", s(map[string]any{"pattern": str(), "path": str()}, "pattern")},
 		{"apply_patch", "Apply a multi-file patch with Add/Update/Delete/Move file headers. expected_sha256 maps each existing file it changes to its sha256 from read_file. Each file is written atomically; the patch as a whole is not.", s(map[string]any{"patchText": str(), "patch": map[string]any{"type": "string", "description": "Same as patchText (for models trained on that name); give exactly one of them."}, "expected_sha256": map[string]any{"type": "object", "additionalProperties": str()}})},
 		{"create_file", "Create a new UTF-8 file; fail if it exists. Parent directory must exist.", s(map[string]any{"path": str(), "content": str()}, "path", "content")},
-		{"write_file", "Create a file, or replace an existing one you have read. Refused if the file changed since; expected_sha256 is optional.", s(write, "path", "content")},
+		{"write_file", "Create a file, or replace all of an existing one you have read; to change part of a file use edit_file. Refused if the file changed since; expected_sha256 is optional.", s(write, "path", "content")},
 		{"edit_file", "Replace exact old_text with new_text in a file you have read; one occurrence unless replace_all. Refused if the file changed since; expected_sha256 is optional.", s(edit, "path", "old_text", "new_text")},
 		{"shell", "Run a shell command in the project. This is not sandboxed.", s(map[string]any{"command": str(), "cwd": str(), "timeout_seconds": number(1, 600)}, "command")},
 	}, jobDefinitions(s, str, number)...)
@@ -993,10 +993,38 @@ func (e *Engine) execute(ctx context.Context, name string, raw json.RawMessage) 
 			return failure(fmt.Errorf("file published but parent directory synchronization failed: %w", syncErr))
 		}
 		e.remember(a.Path, after)
-		return result(map[string]any{"path": a.Path, "sha256": hash(after), "bytes": len(after), "created": create})
+		out := map[string]any{"path": a.Path, "sha256": hash(after), "bytes": len(after), "created": create}
+		if name == "write_file" && !create {
+			if note := rewriteNote(before, after); note != "" {
+				out["note"] = note
+			}
+		}
+		return result(out)
 	}
 	return failure(errors.New("unknown tool"))
 }
+
+// rewriteNote says when replacing a whole file changed little of it. Small
+// models retype long files for each small fix, which costs most of their time
+// and output; a file under 20 lines is cheap to retype.
+func rewriteNote(before, after []byte) string {
+	if bytes.Equal(before, after) {
+		return "The file already had exactly this content: nothing changed."
+	}
+	a, _ := diffLines(string(before))
+	b, _ := diffLines(string(after))
+	same := 0
+	for _, o := range lineDiff(a, b) {
+		if o.kind == ' ' {
+			same++
+		}
+	}
+	if len(b) < 20 || same*5 < len(b)*4 {
+		return ""
+	}
+	return fmt.Sprintf("%d of its %d lines were already there. For the next small fix use edit_file with only the lines that change: it is much faster than writing the whole file again.", same, len(b))
+}
+
 func inventory(ctx context.Context, r *os.Root, name string, a args, deny func(string) bool) Result {
 	limit := a.Limit
 	if limit == 0 {
