@@ -691,6 +691,9 @@ func (e *Engine) executePatch(ctx context.Context, raw json.RawMessage) Result {
 		if err != nil {
 			return patchExecutionFailure(err, published)
 		}
+		if change.kind != "delete" {
+			e.remember(destination, change.after)
+		}
 	}
 	return success
 }

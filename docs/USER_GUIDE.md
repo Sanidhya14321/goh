@@ -650,7 +650,9 @@ Sessions, exports and the UI keep the full structured result.
 
 - Paths must be inside the project; absolute paths, escapes, symlinks, special files and non-UTF-8
   content are rejected. Nothing may write inside `.git`.
-- `read_file` returns a SHA-256. Writes and edits to existing files require `expected_sha256`.
+- `read_file` returns a SHA-256. A write or edit to an existing file is refused if the file
+  changed since: it is checked against `expected_sha256`, or without one against the version this
+  session last read or wrote. A file it never read must be read first.
 - A file too large for one result (64 KB): reading the whole file returns its line count and size
   and suggests a line range or `grep`, rather than its first screens, which would be resent with
   every later request; an explicit line range that is too large returns the whole lines that fit and
