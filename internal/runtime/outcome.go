@@ -63,7 +63,7 @@ type Evidence struct {
 func (a *Agent) resetOutcome(fingerprint bool) {
 	a.changedFiles, a.verifiedAfterChange, a.changeUnknown = false, false, false
 	a.repairsUsed, a.verifyFailed, a.completionChecked, a.wroteTestDouble = 0, false, false, false
-	a.recited, a.dataChecked, a.cutOffs, a.runStart = false, false, 0, time.Now()
+	a.recited, a.dataChecked, a.cutOffs, a.redirects, a.runStart = false, false, 0, 0, time.Now()
 	a.narrowTestPassed, a.fullTestPassed = false, false
 	a.evidence, a.failedChecks, a.changedPaths, a.reviewed, a.tainted = nil, nil, nil, false, false
 	a.escalatedModel, a.escalatedConfig = nil, core.Config{}
@@ -331,10 +331,6 @@ const completionCheckPrompt = "[Automatic check, not a new request] You changed 
 const outputLimitRetries = 2
 
 const outputLimitPrompt = "[Automatic note, not a new request] Your last reply was longer than the output limit, so it was cut off and discarded: none of it was run or saved. Continue the task with short replies. Do not work through the data in your reply: write a script that computes the result and run it. Write a long file in parts, over several calls."
-
-// dataFixHint follows a problem found in a file just written. Without it a
-// model that cannot count columns rewrote the same line until it was stopped.
-const dataFixHint = ". Do not retype the file: write it with a short script whose JSON or CSV library does the quoting, commas and empty fields."
 
 const dataCheckPrompt = "[Automatic check, not a new request] These data files, changed in this run, cannot be read as their format, so whatever reads them next will fail. Fix the file, or the script that writes it and run it again. If one is broken on purpose, leave it and say so.\n"
 

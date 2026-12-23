@@ -465,7 +465,8 @@ session), `/access` (this session, the project, or one folder inside it), or `--
 - A session level (Shift+Tab, `--access`) replaces the project folder's saved level for this session
   only; deeper saved folders keep theirs.
 - `file_rules` and `shell_rules` with `deny` or `ask` win over every level, and the repeated-call
-  guard always asks.
+  guard always asks. With nobody to ask, it refuses the call and tells the model to try something else;
+  after three refusals the run stops as `needs_permission`.
 - Each decision is journaled with `"source": "access"` and the level, and the folder a command
   was confined to.
 

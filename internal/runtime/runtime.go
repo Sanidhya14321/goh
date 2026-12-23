@@ -156,6 +156,7 @@ type Agent struct {
 	verifyFailed      bool
 	completionChecked bool
 	cutOffs           int       // replies this run that hit the output limit
+	redirects         int       // stuck calls this run answered with "try something else"
 	dataChecked       bool      // data files were checked before finishing this run
 	runStart          time.Time // when this run began, for the files it changed
 	recited           bool      // task-recitation ran this run
@@ -1401,7 +1402,7 @@ func (a *Agent) withDataProblem(res tools.Result, paths []string) tools.Result {
 			if json.Unmarshal([]byte(res.Content), &body) != nil || body == nil {
 				return res
 			}
-			body["problem"] = path + ": " + problem + dataFixHint
+			body["problem"] = path + ": " + problem
 			return boundedResult(body, false)
 		}
 	}

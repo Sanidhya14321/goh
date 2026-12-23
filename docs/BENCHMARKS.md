@@ -145,6 +145,24 @@ One Apple M5 Pro, no model involved (`go test -bench` in the named packages):
 | Interactive: submit → first text with a 400 ms provider delay; final text → idle | 416 ms; 0–18 ms |
 | goh's own time in a 3-request run | ~80 ms of 11.6 s (journal writes) |
 
+## Harness-Bench rounds with a small local model
+
+23 Dec 2026, [Harness-Bench](https://github.com/Qihoo360/harness-bench), `qwen3.5:4b` on Ollama (M5 Pro), temperature
+0.6, thinking off, 60 requests and 600 s per task. Only goh changed between rounds. Logs were read on 10 tuning tasks;
+10 other tasks were scored without reading their logs. Cost uses Claude Haiku 5.5 prices. No round is a proven gain
+yet: every range includes zero.
+
+| Tuning tasks, 4 attempts each | Score | Change (95% range) | Finished | Input / output tokens per task | Cost per 100 | Time |
+| --- | --- | --- | --- | --- | --- | --- |
+| Baseline | 18.2% | | 82% | 76,465 / 5,269 | $0.44 | 93 s |
+| Round 2: continue after a cut-off reply, report unreadable data files | 24.2% | +6.0 (-2.1 to +13.2) | 80% | 170,876 / 11,316 | $0.95 | 200 s |
+| Round 3: round 2 + point whole-file rewrites to `edit_file` | 20.5% | +2.4 (-4.5 to +8.7) | 82% | 211,914 / 8,872 | $0.85 | 155 s |
+
+On the 10 unseen tasks (2 attempts) round 2 scored 33.1% against 30.6% (+2.4, -8.0 to +15.9), all of it from one task,
+at $0.99 against $0.62. Round 1 (2 attempts) tried the data-file check alone (-0.7 points) and with a check that quoted
+the request back (+1.7 points, $0.57 against $0.36); the second check was dropped, because the model re-read its files
+and changed something in one run only.
+
 ## Running
 
 ```sh

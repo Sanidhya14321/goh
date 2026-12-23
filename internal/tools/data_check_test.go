@@ -18,9 +18,10 @@ func TestDataProblem(t *testing.T) {
 		{"a.jsonl", "{\"a\":1}\n\n{\"a\":2}\n", ""},
 		{"a.jsonl", "{\"a\":1}\n{\"a\":\n", "line 2"},
 		{"a.csv", "id,name\n1,\"x, y\"\n2,z\n", ""},
-		{"a.csv", "id,name,total\n1,x\n2,y\n", "line 2 has 2 columns, the first line has 3: \"1,x\""},
+		{"a.csv", "id,name,total\n1,x\n2,y\n", `line 2 has 2 values for 3 columns: id="1", name="x", total=MISSING. Find the first`},
+		{"a.csv", "id,why\n1,old, not current\n", `id="1", why="old", EXTRA=" not current". Find the first value that sits under the wrong column: put double quotes`},
 		{"a.csv", "one column\nfree text, with a comma\n", ""},
-		{"a.tsv", "id\tname\n1\n", "line 2 has 1 column"},
+		{"a.tsv", "id\tname\n1\n", `id="1", name=MISSING`},
 		{"a.txt", "{", ""},
 	} {
 		got := dataProblem(c.name, []byte(c.content))

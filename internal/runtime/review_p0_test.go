@@ -83,14 +83,14 @@ func TestRepeatGuardCoversBatchedReads(t *testing.T) {
 		return answer(), nil
 	})
 	status, _ := a.Run(context.Background(), "go")
-	if status == "completed" && len(results) == 4 && !strings.Contains(strings.Join(results, "|"), "repeated") {
+	if status == "completed" && len(results) == 4 && !strings.Contains(strings.Join(results, "|"), "repeats earlier ones") {
 		t.Fatalf("four identical reads ran unchecked: %v", results)
 	}
 	var all strings.Builder
 	for _, r := range a.Store.Records() {
 		all.Write(r.Data)
 	}
-	if !strings.Contains(all.String(), "repeated") {
+	if !strings.Contains(all.String(), "repeats earlier ones") {
 		t.Fatalf("repeat guard never triggered (status %s)", status)
 	}
 }

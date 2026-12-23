@@ -59,7 +59,7 @@ func jsonProblem(b []byte, line int) string {
 		at = min(int(s.Offset), len(b))
 	}
 	n := bytes.Count(b[:at], []byte("\n"))
-	return fmt.Sprintf("not valid JSON: line %d: %v: %s", line+n, err, quoteLine(b, n))
+	return fmt.Sprintf("not valid JSON: line %d: %v: %s. Do not retype the file: write it with a short script and a JSON library.", line+n, err, quoteLine(b, n))
 }
 
 // quoteLine shows line n (from 0): models rewrite a file from a line number
@@ -72,7 +72,7 @@ func quoteLine(b []byte, n int) string {
 func columnProblem(b []byte, comma rune) string {
 	r := csv.NewReader(bytes.NewReader(b))
 	r.Comma, r.LazyQuotes, r.FieldsPerRecord = comma, true, -1
-	first := 0
+	var header []string
 	for {
 		row, err := r.Read()
 		if err != nil {
@@ -81,20 +81,47 @@ func columnProblem(b []byte, comma rune) string {
 			}
 			return err.Error()
 		}
-		if first == 0 {
-			if first = len(row); first == 1 {
+		if header == nil {
+			if header = row; len(header) == 1 {
 				return "" // a plain list or text, not a table
 			}
 		}
-		if len(row) != first {
+		if len(row) != len(header) {
 			line, _ := r.FieldPos(0)
-			s := "s"
-			if len(row) == 1 {
-				s = ""
-			}
-			return fmt.Sprintf("line %d has %d column%s, the first line has %d: %s", line, len(row), s, first, quoteLine(b, line-1))
+			return fmt.Sprintf("line %d has %d values for %d columns: %s", line, len(row), len(header), alignRow(header, row))
 		}
 	}
+}
+
+// alignRow shows each value beside its column. Told only the two counts, a
+// small model rewrote the same broken line until it was stopped: it could not
+// tell which value was missing or split.
+func alignRow(header, row []string) string {
+	short := func(s string) string {
+		if r := []rune(s); len(r) > 40 {
+			return string(r[:40]) + "…"
+		}
+		return s
+	}
+	var parts []string
+	for i := range max(len(header), len(row)) {
+		if i == 30 {
+			parts = append(parts, "…")
+			break
+		}
+		if i >= len(row) {
+			parts = append(parts, short(header[i])+"=MISSING")
+		} else if i >= len(header) {
+			parts = append(parts, fmt.Sprintf("EXTRA=%q", short(row[i])))
+		} else {
+			parts = append(parts, fmt.Sprintf("%s=%q", short(header[i]), short(row[i])))
+		}
+	}
+	fix := "Find the first value that sits under the wrong column and add the value missing before it; an empty value still needs its comma."
+	if len(row) > len(header) {
+		fix = "Find the first value that sits under the wrong column: put double quotes around a value that contains a comma, or remove the extra comma."
+	}
+	return strings.Join(parts, ", ") + ". " + fix
 }
 
 // DataProblem checks one project file; see dataProblem.

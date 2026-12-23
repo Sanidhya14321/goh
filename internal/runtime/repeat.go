@@ -23,9 +23,15 @@ const repeatStopped = "Stopped: this exact call was repeated"
 // detector checks the same pattern).
 const alternateStopped = "Stopped: two calls were repeated alternately"
 
+// redirectLimit is how many stuck calls an unattended run answers with "try
+// something else", as a user would, before it stops. Stopping at the first one
+// left the rest of the task undone.
+const redirectLimit = 3
+
 // checkRepeat returns a non-empty tool result text when the call must not run.
 // From the third identical call on, the user must approve it even if the tool
-// itself is already granted; without an interactive approver the run stops.
+// itself is already granted; without an interactive approver the call is
+// refused, and the run stops once redirectLimit refusals did not help.
 // A "session" approval of repeated_call allows repeats for the rest of the
 // session. Returned errors are journal failures.
 func (a *Agent) checkRepeat(ctx context.Context, c core.Call, preview string) (string, error) {
@@ -75,6 +81,10 @@ func (a *Agent) askStuck(ctx context.Context, c core.Call, preview, why, unatten
 		Arguments: []byte(c.Function.Arguments)})
 	switch {
 	case errors.Is(err, errPermission):
+		if a.redirects < redirectLimit {
+			a.redirects++
+			return fmt.Sprintf("Not executed: this %s call repeats earlier ones that did not help. Do something different: read the last results for what is actually wrong and change that, or leave this step, finish the rest of the task and say what is still wrong.", c.Function.Name), nil
+		}
 		return unattended, nil
 	case err != nil:
 		if ctx.Err() != nil {

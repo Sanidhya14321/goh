@@ -22,7 +22,7 @@ func TestBrokenDataFilesAreReported(t *testing.T) {
 		last := h[len(h)-1]
 		if last.Role == "user" && strings.HasPrefix(last.Content, dataCheckPrompt) {
 			reminders++
-			if !strings.Contains(last.Content, "table.csv: line 2 has 1 column") || strings.Contains(last.Content, "report.json") {
+			if !strings.Contains(last.Content, "table.csv: line 2 has 1 values for 2 columns") || strings.Contains(last.Content, "report.json") {
 				t.Errorf("reminder %q", last.Content)
 			}
 		}
@@ -30,7 +30,7 @@ func TestBrokenDataFilesAreReported(t *testing.T) {
 		case 1:
 			return answer(toolCall("a", "create_file", map[string]any{"path": "report.json", "content": "{\"a\": \"b\" c}"})), nil
 		case 2:
-			noted = strings.Contains(last.Content, "not valid JSON: line 1") && strings.Contains(last.Content, "with a short script")
+			noted = strings.Contains(last.Content, "not valid JSON: line 1") && strings.Contains(last.Content, "a short script")
 			return answer(toolCall("b", "shell", map[string]any{"command": "echo '{}' > report.json; printf 'a,b\\n1\\n' > table.csv"})), nil
 		}
 		return answer(), nil
