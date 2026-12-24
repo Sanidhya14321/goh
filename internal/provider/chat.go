@@ -16,7 +16,6 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -134,7 +133,21 @@ func (c *Client) Complete(ctx context.Context, messages []core.Message, tools []
 			return parseResponsesStream(r, d, sink, progress)
 		}
 	} else {
-		wire := chatWireMessages(messages, responsesRoute(c.Config))
+		var clean []core.Message
+		for i := range messages {
+			if len(messages[i].ResponsesReasoning) != 0 || messages[i].ResponsesRoute != "" || len(messages[i].AnthropicThinking) != 0 {
+				if clean == nil {
+					clean = append([]core.Message(nil), messages...)
+				}
+				clean[i].ResponsesReasoning = nil
+				clean[i].ResponsesRoute = ""
+				clean[i].AnthropicThinking = nil
+			}
+		}
+		if clean != nil {
+			messages = clean
+		}
+		wire := chatWireMessages(messages)
 		body = map[string]any{"model": c.Config.Model, "messages": wire, "stream": true, "stream_options": map[string]any{"include_usage": true}}
 		if len(tools) > 0 {
 			body["tools"] = tools
@@ -165,9 +178,6 @@ func (c *Client) Complete(ctx context.Context, messages []core.Message, tools []
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 	renewed, droppedCacheKey, droppedThinking := false, false, false
-	sentReasoning := !anthropic && !responses && slices.ContainsFunc(messages, func(m core.Message) bool {
-		return m.Reasoning+m.ReasoningContent != "" && m.ResponsesRoute == responsesRoute(c.Config)
-	})
 	var cancels []context.CancelFunc
 	defer func() {
 		for _, cancel := range cancels {
@@ -222,7 +232,7 @@ func (c *Client) Complete(ctx context.Context, messages []core.Message, tools []
 				reply, e := read(idleBody{resp.Body, idle}, delta)
 				idle.Stop()
 				resp.Body.Close()
-				if e == nil && (responses && len(reply.Message.ResponsesReasoning) != 0 || anthropic && len(reply.Message.AnthropicThinking) != 0 || reply.Message.Reasoning+reply.Message.ReasoningContent != "") {
+				if e == nil && (responses && len(reply.Message.ResponsesReasoning) != 0 || anthropic && len(reply.Message.AnthropicThinking) != 0) {
 					reply.Message.ResponsesRoute = responsesRoute(c.Config)
 				}
 				return reply, e
@@ -235,17 +245,6 @@ func (c *Client) Complete(ctx context.Context, messages []core.Message, tools []
 				delete(body, "stream_options")
 				b, e = json.Marshal(body)
 				if e != nil {
-					return core.Reply{}, e
-				}
-				continue
-			}
-			// Some servers return reasoning but refuse it as input, and say
-			// so in no standard way: any 400 gets one try without it.
-			if sentReasoning && resp.StatusCode == 400 && attempt < 2 && !droppedThinking {
-				resp.Body.Close()
-				droppedThinking = true
-				body["messages"] = chatWireMessages(messages, "")
-				if b, e = json.Marshal(body); e != nil {
 					return core.Reply{}, e
 				}
 				continue
@@ -338,12 +337,9 @@ type chunk struct {
 	Choices []struct {
 		Index int `json:"index"`
 		Delta struct {
-			Content *string `json:"content"`
-			Refusal *string `json:"refusal"`
-			// Servers name this field differently; some send both.
-			Reasoning        string `json:"reasoning"`
-			ReasoningContent string `json:"reasoning_content"`
-			ToolCalls        []struct {
+			Content   *string `json:"content"`
+			Refusal   *string `json:"refusal"`
+			ToolCalls []struct {
 				Index    int    `json:"index"`
 				ID       string `json:"id"`
 				Type     string `json:"type"`
@@ -368,7 +364,7 @@ func parseChat(r io.Reader, delta func(string), progress func(core.ToolProgress)
 	tracked := -1
 	reply := core.Reply{Message: core.Message{Role: "assistant"}}
 	calls := map[int]*core.Call{}
-	var content, reasoning, reasoningContent strings.Builder
+	var content strings.Builder
 	total := 0
 	finished := false
 	done := false
@@ -415,8 +411,6 @@ func parseChat(r io.Reader, delta func(string), progress func(core.ToolProgress)
 			if finished && (v.Delta.Content != nil || v.Delta.Refusal != nil || len(v.Delta.ToolCalls) > 0) {
 				return errors.New("content after finish")
 			}
-			reasoning.WriteString(v.Delta.Reasoning)
-			reasoningContent.WriteString(v.Delta.ReasoningContent)
 			// A refusal is the model's reply, as in the non-streaming parser.
 			for _, text := range []*string{v.Delta.Content, v.Delta.Refusal} {
 				if text != nil {
@@ -498,10 +492,6 @@ func parseChat(r io.Reader, delta func(string), progress func(core.ToolProgress)
 		return reply, &FinishError{Reason: reply.Finish}
 	}
 	reply.Message.Content = content.String()
-	reply.Message.Reasoning = reasoning.String()
-	if reasoning.Len() == 0 {
-		reply.Message.ReasoningContent = reasoningContent.String()
-	}
 	indices := make([]int, 0, len(calls))
 	for i := range calls {
 		indices = append(indices, i)
@@ -523,14 +513,10 @@ func parseChat(r io.Reader, delta func(string), progress func(core.ToolProgress)
 }
 
 // chatWireMessages sends messages unchanged except user messages with images,
-// whose content becomes text plus image_url parts, and reasoning, which only
-// the route that produced it gets back.
-func chatWireMessages(messages []core.Message, route string) []any {
+// whose content becomes text plus image_url parts.
+func chatWireMessages(messages []core.Message) []any {
 	out := make([]any, len(messages))
 	for i, m := range messages {
-		if m.ResponsesRoute != route {
-			m.Reasoning, m.ReasoningContent = "", ""
-		}
 		// Provider-specific state never reaches a Chat Completions request.
 		m.AnthropicThinking, m.ResponsesReasoning, m.ResponsesRoute, m.Automatic = nil, nil, "", false
 		if m.Role == "tool" {

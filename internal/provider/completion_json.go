@@ -81,9 +81,6 @@ func parseJSONCompletion(r io.Reader, delta func(string)) (core.Reply, error) {
 		}
 		return core.Reply{}, &FinishError{Reason: reason}
 	}
-	if reply.Message.Reasoning != "" {
-		reply.Message.ReasoningContent = "" // the same text under its other name
-	}
 	calls := reply.Message.ToolCalls
 	if reply.Message.Role != "assistant" || reply.Message.ToolCallID != "" || len(calls) > 128 ||
 		(len(calls) > 0) != (reply.Finish == "tool_calls") {

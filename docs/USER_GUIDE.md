@@ -128,8 +128,7 @@ key, use `openai_responses` instead.
 ### Protocol details
 
 - **Chat Completions** sends the key as a bearer token. It accepts a non-streaming JSON reply and
-  retries once without `stream_options` if the endpoint rejects that field. Reasoning the server returns
-  (`reasoning` or `reasoning_content`) is kept in the session and sent back to the same model with its turn.
+  retries once without `stream_options` if the endpoint rejects that field.
 - **Anthropic Messages** sends `x-api-key`; `max_tokens` comes from `output_budget` (default 16,000 here, 4,096 on other protocols). Prompt-cache
   breakpoints are set automatically; set `"disable_prompt_cache": true` if a gateway rejects
   `cache_control`.
