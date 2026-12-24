@@ -66,7 +66,7 @@ func TestAnthropicThinkingRoundTrip(t *testing.T) {
 	if !strings.Contains(string(b), `"thinking":{"type":"adaptive","display":"summarized"}`) || !strings.Contains(string(b), `"output_config":{"effort":"xhigh"}`) {
 		t.Fatal("adaptive thinking request:", string(b))
 	}
-	chat := chatWireMessages(history)
+	chat := chatWireMessages(history, "")
 	if strings.Contains(mustJSON(t, chat), "anthropic_thinking") {
 		t.Fatal("chat wire messages must not carry thinking (stripped before encoding)")
 	}

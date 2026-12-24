@@ -21,9 +21,14 @@ type Message struct {
 	ToolCalls          []Call            `json:"tool_calls,omitempty"`
 	ToolCallID         string            `json:"tool_call_id,omitempty"`
 	ResponsesReasoning []json.RawMessage `json:"responses_reasoning,omitempty"`
+	// Reasoning is a Chat Completions model's reasoning text, sent back with
+	// its turn in the field the server used: ReasoningContent for servers
+	// that call it reasoning_content.
+	Reasoning        string `json:"reasoning,omitempty"`
+	ReasoningContent string `json:"reasoning_content,omitempty"`
 	// ResponsesRoute identifies the provider route (protocol, endpoint and
-	// model) that produced ResponsesReasoning or AnthropicThinking; that
-	// state is replayed only on the same route.
+	// model) that produced the reasoning state in this message; that state
+	// is replayed only on the same route.
 	ResponsesRoute string `json:"responses_route,omitempty"`
 	// AnthropicThinking holds an assistant turn's thinking blocks exactly as
 	// received, replayed with that turn while extended thinking is on.

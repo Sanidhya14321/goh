@@ -73,7 +73,7 @@ func TestToolResultsOnTheWire(t *testing.T) {
 		{Role: "assistant", ToolCalls: []core.Call{call}}, {Role: "tool", ToolCallID: "call_1", Content: result}}
 	want := `{"path":"m.go","sha256":"ab"}` + "\nline \"one\"\n"
 
-	wire := chatWireMessages(history)
+	wire := chatWireMessages(history, "")
 	if got := wire[3].(core.Message).Content; got != want {
 		t.Fatalf("chat: %q", got)
 	}

@@ -16,7 +16,7 @@ func imageHistory() []core.Message {
 func TestEncodersSendImages(t *testing.T) {
 	cfg := core.Defaults()
 	cfg.Model = "fixture"
-	wire := chatWireMessages(imageHistory())
+	wire := chatWireMessages(imageHistory(), "")
 	b := mustJSON(t, wire)
 	if !strings.Contains(b, `"type":"image_url"`) || !strings.Contains(b, "data:image/png;base64,iVBORw0K") || strings.Contains(b, `"images"`) {
 		t.Fatal("chat", b)
@@ -29,7 +29,7 @@ func TestEncodersSendImages(t *testing.T) {
 	if err != nil || !strings.Contains(string(a), `"type":"image"`) || !strings.Contains(string(a), `"media_type":"image/png"`) {
 		t.Fatal("anthropic", err, string(a))
 	}
-	plain := chatWireMessages([]core.Message{{Role: "user", Content: "x"}})
+	plain := chatWireMessages([]core.Message{{Role: "user", Content: "x"}}, "")
 	if _, ok := plain[0].(core.Message); !ok {
 		t.Fatal("messages without images must be sent unchanged")
 	}
