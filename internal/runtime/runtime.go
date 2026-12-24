@@ -1548,6 +1548,15 @@ func (a *Agent) compactWithMode(ctx context.Context, defs []core.Tool, force boo
 	if !force && used < available && used < a.Config.ContextWindow*a.Config.CompactAt()/100 {
 		return nil
 	}
+	if !force && a.Config.Experiment(core.ExperimentDropSuperseded) {
+		if e := a.dropSuperseded(defs, used); e != nil {
+			return e
+		}
+		// Enough on its own only with the headroom masking needs too.
+		if used = a.estimate(a.modelHistory(), defs); used < available && used < a.Config.ContextWindow/2 {
+			return nil
+		}
+	}
 	// Preserve the active request and the two most recent complete assistant
 	// groups, including every associated result. Never split unresolved calls.
 	lastUser := -1

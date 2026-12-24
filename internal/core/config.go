@@ -406,10 +406,13 @@ const (
 	// ExperimentRankedMap orders repo_map's files by PageRank over name
 	// references (phase review K3).
 	ExperimentRankedMap = "ranked-map"
+	// ExperimentDropSuperseded has automatic compaction first drop older
+	// writes and edits of files the model has since written again in full.
+	ExperimentDropSuperseded = "drop-superseded"
 )
 
 // KnownExperiments lists the accepted experiment names.
-var KnownExperiments = []string{ExperimentSubmissionEvidence, ExperimentRecoverableCompression, ExperimentRetrievalExpansion, ExperimentTaskRecitation, ExperimentSectionedSummary, ExperimentIndependentReview, ExperimentTaintedApprovals, ExperimentRankedMap}
+var KnownExperiments = []string{ExperimentSubmissionEvidence, ExperimentRecoverableCompression, ExperimentRetrievalExpansion, ExperimentTaskRecitation, ExperimentSectionedSummary, ExperimentIndependentReview, ExperimentTaintedApprovals, ExperimentRankedMap, ExperimentDropSuperseded}
 
 // Experiment reports whether the named experiment is on.
 func (c Config) Experiment(name string) bool {
