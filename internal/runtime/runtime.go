@@ -1203,9 +1203,6 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 		if haltReason != "" {
 			return "needs_permission", errors.New(haltReason)
 		}
-		if e := a.freshAttempt(defs); e != nil {
-			return "failed", e
-		}
 	}
 	return "budget_exhausted", errors.New("model turn limit reached")
 }

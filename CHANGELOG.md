@@ -16,7 +16,6 @@ Each entry lists user-visible changes; evidence for each is in
 - `bench/harness_bench` runs goh on Harness-Bench, and `scorecard.py` compares runs on score, tokens, cost and false `verified`. `clean.sh` clears a finished round's raw logs and old images, and keeps scores and transcripts. `round.sh` keeps collecting logs apart from analysing them.
 - On Chat Completions, a model's reasoning is now sent back with its turn, in the field the server used (`reasoning` or `reasoning_content`) and only to the model that wrote it. goh used to drop it, so a thinking model saw what it had done but not why; in benchmark logs that was about 44% of all its output. DeepSeek's thinking mode refuses tool conversations without it. If a server answers 400, goh resends once without.
 - **Changed:** after a run that changed only documents or data, the closing check asks the model to compare the files with the request instead of asking for tests. In benchmark logs 84 of 93 closing checks went to such runs, and none led to a correction.
-- New experiment `fresh-attempt`: when a command fails again with the same error, the earlier failed tries leave the model's view, which goes on from the request, what it read, the files as they are now and the latest error. The journal keeps everything. Being measured.
 - `diagnose.py` reports files typed again nearly unchanged and commands that failed with the same error as before, and counts compactions (it always said 0).
 
 **Verified means tested**

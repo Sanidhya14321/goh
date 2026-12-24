@@ -201,9 +201,20 @@ What the round 5 logs showed, and what came of it:
 - 47 files were typed again with at least 80% unchanged: 20% of all output. Stopping such a write while it streams would have saved up
   to 17%, but Ollama sends a tool call only once it is complete, so this was not built.
 - 33 of 92 failed commands ended in the same error as the failure before. Models lose most of their debugging ability after two or
-  three tries, and starting afresh helps ([Debugging Decay Index](https://arxiv.org/abs/2506.18403)). The `fresh-attempt` experiment,
-  measured in round 7, takes the superseded tries out of the model's view; it would have acted in 10 of the 40 runs.
+  three tries, and starting afresh helps ([Debugging Decay Index](https://arxiv.org/abs/2506.18403)). The `fresh-attempt` experiment
+  took the superseded tries out of the model's view; round 7 measured it.
 - Outdated file versions and reads were 9% of the input. Dropping them all would not lower the cost, because they are cached.
+
+Round 7 (24 December 2026), tuning tasks, thinking on:
+
+| | Attempts | Score | Passed | Finished by itself | Tokens per task, in / out | Time per task |
+|---|---|---|---|---|---|---|
+| Round 5 version, run alongside | 2 | 25.4% | 0 of 20 | 75% | 179,683 / 15,459 | 278 s |
+| Round 6 version with `fresh-attempt` | 4 | 22.3% | 0 of 40 | 82% | 170,321 / 12,180 | 237 s |
+
+`fresh-attempt` did not raise the score, so it was removed. With all six attempts of round 5's version (22.5%) the difference is -0.2
+(-7.5 to +7.9). On unseen tasks it scored 38.1% against round 6's 42.3% (-4.2, -15.7 to +6.8). Round 6's 31.0% now looks partly like
+luck: the same code with only this experiment added scored 8.8 lower (-17.5 to -1.1). Round 8 has round 6's version as its control.
 
 ### From log finding to change
 
@@ -214,7 +225,7 @@ Each finding gets one row, from the logs to its measured result. A change that d
 |---|---|---|---|
 | Nearly all points are lost on wrong values, not on missing files, tool errors or crashes. goh dropped the model's reasoning after every turn: 1,219 of 1,219 times in 90 runs, about 44% of all output. About 81% of turns were a tool call with no visible text, so the next turn saw what was done, never why | [Qwen's template](https://huggingface.co/Qwen/Qwen3.5-4B/raw/main/chat_template.jinja) puts reasoning back before each call of the current task; without it the model sees an empty thought. [DeepSeek](https://api-docs.deepseek.com/guides/thinking_mode) answers 400 to tool conversations without it. No study measured the effect on a small model | Reasoning goes back with its turn, to the same model only | Round 8 |
 | 84 of 93 closing checks asked for tests after runs that wrote only reports and tables. 68 were answered with "no tests apply", none led to a correction, though counts and lists in those files contradicted each other | Mixed: completion checks had [no effect at 4.7B](https://arxiv.org/abs/2611.21407); a finish gate that rereads the task helped a little, [not significantly](https://arxiv.org/abs/2610.02001) | Such runs are asked to compare the files with the request | Round 8, measured apart |
-| 33 of 92 failed commands repeat the error before | [Debugging Decay Index](https://arxiv.org/abs/2506.18403) for a fresh start; [a 0.5B study](https://arxiv.org/abs/2608.23651) against | `fresh-attempt` experiment | Round 7 |
+| 33 of 92 failed commands repeat the error before | [Debugging Decay Index](https://arxiv.org/abs/2506.18403) for a fresh start; [a 0.5B study](https://arxiv.org/abs/2608.23651) against | `fresh-attempt`: earlier tries that failed the same way left the model's view | **Removed.** Round 7: 22.3% against 25.4% for its control (-3.1, -13.8 to +7.7); it acted 20 times in 7 of 40 runs |
 | 22% of round 6 output is files typed again | Not researched yet | None: Ollama sends a call only once it is complete, so the write cannot be stopped early | Open |
 
 ## Running
