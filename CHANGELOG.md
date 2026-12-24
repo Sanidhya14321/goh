@@ -16,6 +16,7 @@ Each entry lists user-visible changes; evidence for each is in
 - **Changed:** in an unattended run, a call repeated three times in a row (or two calls alternating) is refused and the model is told to try something else. The run stops as `needs_permission` only after three such refusals; before, the first one ended it.
 - `write_file` says so when it replaced a file of 20 lines or more and at least 80% was unchanged, or when nothing changed, and points to `edit_file`. In a benchmark, 81 of a small model's 101 whole-file rewrites were like that.
 - `bench/harness_bench` runs goh on Harness-Bench, and `scorecard.py` compares runs on score, tokens, cost and false `verified`. `clean.sh` clears a finished round's raw logs and old images, and keeps scores and transcripts. `round.sh` keeps collecting logs apart from analysing them.
+- `bench/pawbench` runs goh on PawBench and scores its automatic checks, with grading in a container without network.
 - `diagnose.py` reports files typed again nearly unchanged and commands that failed with the same error as before, and counts compactions (it always said 0).
 
 **Verified means tested**

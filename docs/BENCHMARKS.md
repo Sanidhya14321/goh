@@ -249,6 +249,14 @@ Each finding gets one row, from the logs to its measured result. A change that d
 
 ## Running
 
+**PawBench.** `bench/pawbench/run.py` runs [PawBench](https://github.com/agentscope-ai/PawBench) (150 tasks) with goh, using an
+unmodified checkout for its tasks, file staging and grading code. It scores the automatic checks only: the 15 tasks graded solely by an
+LLM judge are left out, and the judge's part of 120 others is not scored, so results are not comparable with its leaderboard. PawBench
+grades on the host, where some checks execute files the model wrote; here that happens in a container without network. Its time limits
+are kept. The image has no browser or desktop. An agent that only runs one command and says it is
+done scores 10.5%. 18 fixture files the tasks name are missing from PawBench's repository. Results have the Harness-Bench layout, so `scorecard.py`, `diagnose.py` and
+`live.py` read both.
+
 ```sh
 make bench-check                      # build bin/goh-bench; each task must fail before and pass with its solution
 bin/goh-bench --goh bin/goh --attempts 2 --only spec-chat-hello,spec-bugfix-large \
