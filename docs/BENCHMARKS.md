@@ -216,6 +216,23 @@ Round 7 (24 December 2026), tuning tasks, thinking on:
 (-7.5 to +7.9). On unseen tasks it scored 38.1% against round 6's 42.3% (-4.2, -15.7 to +6.8). Round 6's 31.0% now looks partly like
 luck: the same code with only this experiment added scored 8.8 lower (-17.5 to -1.1). Round 8 has round 6's version as its control.
 
+Round 8 (24 December 2026), tuning tasks, thinking on, 2 attempts (20 runs) each:
+
+| | Score | Finished by itself | Failed but said `verified` | Tokens per task, in / out | Cost per 100 tasks | Time per task | Compactions |
+|---|---|---|---|---|---|---|---|
+| Round 6 version (control) | 25.1% | 100% | 0% | 153,904 / 12,403 | $1.00 | 210 s | 11 |
+| Reasoning sent back | 24.8% | 70% | 15% | 231,186 / 14,372 | $1.22 | 265 s | 23 |
+| Reasoning and document check | 26.1% | 75% | 0% | 232,047 / 15,710 | $1.31 | 274 s | 23 |
+
+Neither change raised the score, and both cost more, so both were removed. Against the control the first scored -0.3 (-11.4 to +11.7)
+and both together +0.9 (-8.6 to +12.3); the check alone added +1.2 (-3.8 to +5.3). With 20 runs each, a small gain or loss could be
+missed. With its reasoning in view the model did look at its output and notice mistakes, but the context filled sooner, and after each
+compaction it read files again and repeated fixes until the turn or time limit. Round 6's version scored 25.1% this time against 31.0%
+in round 6, so about 25% is the fairer baseline. No run passed.
+
+Harness-Bench's own `replayed_transitions` counter shows about 1 per run even when all reasoning is sent back: it hashes the reasoning
+of all turns together, so it can only match while there is one. The cached token counts show that every turn's reasoning arrived.
+
 ### From log finding to change
 
 Each finding gets one row, from the logs to its measured result. A change that does not earn its cost is taken out again.
@@ -223,10 +240,11 @@ Each finding gets one row, from the logs to its measured result. A change that d
 
 | Finding in the logs | What research says | Change in goh | Result |
 |---|---|---|---|
-| Nearly all points are lost on wrong values, not on missing files, tool errors or crashes. goh dropped the model's reasoning after every turn: 1,219 of 1,219 times in 90 runs, about 44% of all output. About 81% of turns were a tool call with no visible text, so the next turn saw what was done, never why | [Qwen's template](https://huggingface.co/Qwen/Qwen3.5-4B/raw/main/chat_template.jinja) puts reasoning back before each call of the current task; without it the model sees an empty thought. [DeepSeek](https://api-docs.deepseek.com/guides/thinking_mode) answers 400 to tool conversations without it. No study measured the effect on a small model | Reasoning goes back with its turn, to the same model only | Round 8 |
-| 84 of 93 closing checks asked for tests after runs that wrote only reports and tables. 68 were answered with "no tests apply", none led to a correction, though counts and lists in those files contradicted each other | Mixed: completion checks had [no effect at 4.7B](https://arxiv.org/abs/2611.21407); a finish gate that rereads the task helped a little, [not significantly](https://arxiv.org/abs/2610.02001) | Such runs are asked to compare the files with the request | Round 8, measured apart |
+| Nearly all points are lost on wrong values, not on missing files, tool errors or crashes. goh dropped the model's reasoning after every turn: 1,219 of 1,219 times in 90 runs, about 44% of all output. About 81% of turns were a tool call with no visible text, so the next turn saw what was done, never why | [Qwen's template](https://huggingface.co/Qwen/Qwen3.5-4B/raw/main/chat_template.jinja) puts reasoning back before each call of the current task; without it the model sees an empty thought. [DeepSeek](https://api-docs.deepseek.com/guides/thinking_mode) answers 400 to tool conversations without it. No study measured the effect on a small model | Reasoning goes back with its turn, to the same model only | **Removed.** Round 8: 24.8% against 25.1% (-0.3, -11.4 to +11.7) for 22% more cost and twice the compactions. DeepSeek's thinking mode with tools therefore stays unsupported |
+| 84 of 93 closing checks asked for tests after runs that wrote only reports and tables. 68 were answered with "no tests apply", none led to a correction, though counts and lists in those files contradicted each other | Mixed: completion checks had [no effect at 4.7B](https://arxiv.org/abs/2611.21407); a finish gate that rereads the task helped a little, [not significantly](https://arxiv.org/abs/2610.02001) | Such runs are asked to compare the files with the request | **Removed.** Round 8: +1.2 (-3.8 to +5.3). It asked 13 times and led to edits once, without a better score |
 | 33 of 92 failed commands repeat the error before | [Debugging Decay Index](https://arxiv.org/abs/2506.18403) for a fresh start; [a 0.5B study](https://arxiv.org/abs/2608.23651) against | `fresh-attempt`: earlier tries that failed the same way left the model's view | **Removed.** Round 7: 22.3% against 25.4% for its control (-3.1, -13.8 to +7.7); it acted 20 times in 7 of 40 runs |
 | 22% of round 6 output is files typed again | Not researched yet | None: Ollama sends a call only once it is complete, so the write cannot be stopped early | Open |
+| goh compacts a 32,768-token context when the provider has counted a median of 13,591 tokens (11 compactions in 20 control runs), and files are then read again. The output budget, a safety margin of an eighth and a 15% margin on the estimate add up | Not researched yet | None yet | Open: to be checked on the full run |
 
 ## Running
 
