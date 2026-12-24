@@ -17,7 +17,7 @@ heuristics from the journal: they say where to look, not what to believe.
 Compare before and after a change with compare.py on tasks you did not tune on.
 Standard library only.
 """
-import argparse, collections, json, os, pathlib, re, sys
+import argparse, collections, difflib, json, os, pathlib, re, sys
 
 EDITS = {'create_file', 'write_file', 'edit_file', 'apply_patch'}
 MEMORY = []  # peak megabytes per goh-bench run, where recorded
@@ -35,8 +35,9 @@ def normal(message):
 def read_journal(path):
     s = dict(path=str(path), requests=0, prompt=0, cached=0, output=0, model_ms=0, tool_ms=0, peak=0, calls=0, edits=0,
              tests=0, tests_passed=0, tests_after_edit=False, errors=collections.Counter(), repeats=0,
-             context=collections.Counter(), compactions=0, status='unfinished', outcome='', error='', steps=[])
+             context=collections.Counter(), compactions=0, retyped=0, rewrites=0, same_error=0, script_errors=0, tools=collections.Counter(), status='unfinished', outcome='', error='', steps=[])
     names, seen, fresh = {}, collections.Counter(), {}
+    files, last_error, reply_tokens = {}, None, 0
     with open(path, errors='replace') as f:
         for line in f:
             try:
@@ -53,14 +54,22 @@ def read_journal(path):
                 s['output'] += d.get('completion_tokens') or 0
                 s['model_ms'] += d.get('latency_ms') or 0
                 s['peak'] = max(s['peak'], d.get('prompt_tokens') or 0)
+                reply_tokens = d.get('completion_tokens') or 0
             elif kind == 'message' and d.get('role') == 'assistant':
                 for c in d.get('tool_calls') or []:
                     name, args = c['function']['name'], c['function']['arguments']
                     names[c['id']] = (name, args)
                     s['calls'] += 1
+                    s['tools'][name] += 1
                     seen[name, args] += 1
                     s['repeats'] += name not in EDITS and seen[name, args] > 1 and fresh.get((name, args), False)
                     fresh[name, args] = True
+                    if name == 'write_file':
+                        path, text = written(args)
+                        if path in files and mostly_same(files[path], text):
+                            s['rewrites'] += 1
+                            s['retyped'] += reply_tokens // len(d['tool_calls'])
+                        files[path] = text
             elif kind == 'message' and d.get('role') == 'tool':
                 name = names.get(d.get('tool_call_id'), ('?', ''))[0]
                 s['context'][name] += len(d.get('content') or '')
@@ -76,6 +85,12 @@ def read_journal(path):
                     except (ValueError, AttributeError):
                         pass
                 failed = bool(result.get('error'))
+                if code:
+                    lines = str(json.loads(content).get('output', '')).strip().splitlines()
+                    error = lines[-1].strip() if lines else ''
+                    s['script_errors'] += 1
+                    s['same_error'] += ':' in error and error == last_error
+                    last_error = error
                 if failed:
                     s['errors'][f'{name}: ' + ('command exited non-zero' if code else normal(content))] += 1
                 elif name in EDITS:
@@ -89,11 +104,26 @@ def read_journal(path):
                     s['tests_passed'] += not failed
                     s['tests_after_edit'] = True
                 s['steps'].append(f"{name} {args[:110]} -> {'ERROR ' + content[:120] if failed else 'ok'}".replace('\n', ' '))
-            elif kind == 'compaction':
+            elif kind == 'context_compacted':
                 s['compactions'] += 1
             elif kind == 'run_finished':
                 s.update(status=d.get('status', ''), outcome=d.get('outcome') or '', error=d.get('error') or '')
     return s
+
+
+def written(args):
+    try:
+        a = json.loads(args)
+        return str(a.get('path')), str(a.get('content', ''))
+    except (ValueError, AttributeError):
+        return '', ''
+
+
+def mostly_same(old, new):
+    """Whether at least 80% of a file of 20 lines or more was typed again."""
+    a, b = old.splitlines(), new.splitlines()
+    blocks = difflib.SequenceMatcher(None, a, b, False).get_matching_blocks()
+    return len(b) >= 20 and sum(m.size for m in blocks) >= 0.8 * len(b)
 
 
 def reason(s):
@@ -178,7 +208,7 @@ def main():
             top = max(sessions, key=lambda s: s['requests'])  # child agents write their own journals
             for s in sessions:
                 if s is not top:
-                    for k in ('requests', 'prompt', 'cached', 'output', 'model_ms', 'tool_ms', 'calls', 'repeats', 'compactions'):
+                    for k in ('requests', 'prompt', 'cached', 'output', 'model_ms', 'tool_ms', 'calls', 'repeats', 'compactions', 'retyped', 'rewrites', 'same_error', 'script_errors'):
                         top[k] += s[k]
                     top['errors'] += s['errors']
                     top['context'] += s['context']
@@ -211,6 +241,11 @@ def main():
     print('| Times | Runs | Of those solved | Tool error |\n|---|---|---|---|')
     for k, c in errors.most_common(12):
         print(f"| {c} | {hit[k]} | {fine[k]} | {k.replace('|', '/')} |")
+    print(f"\n- {total('rewrites')} files typed again with at least 80% unchanged: {total('retyped'):,} output tokens "
+          f"({100 * total('retyped') // max(total('output'), 1)}% of all output)")
+    print(f"- {total('script_errors')} commands failed; {total('same_error')} with the same error as the failure before")
+    mcp = sum(n for r in rows for k, n in r['tools'].items() if k.startswith('mcp'))
+    print(f'- {mcp} MCP calls')
     print('\n## Context and time\n')
     peaks = sorted(r['peak'] for r in rows)
     print(f"- peak prompt: median {peaks[n // 2]:,}, largest {peaks[-1]:,} tokens; {total('compactions')} compactions")
