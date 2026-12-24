@@ -31,7 +31,7 @@ func (a *Agent) estimate(ms []core.Message, defs []core.Tool) int {
 	}
 	tokens := a.tokensFor(size)
 	if c := a.counted; c.bytes > 0 && c.model == a.Config.Model && size >= c.bytes {
-		tokens = min(tokens, int(math.Ceil(float64(c.tokens)/calibrationMargin+float64(size-c.bytes)/a.ratio())))
+		tokens = min(tokens, int(math.Ceil(float64(c.tokens)+float64(size-c.bytes)/a.ratio())))
 	}
 	return tokens + images*imageTokenEstimate
 }
