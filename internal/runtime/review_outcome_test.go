@@ -145,14 +145,14 @@ func TestCompletionCheck(t *testing.T) {
 				turn++
 				if last := h[len(h)-1]; last.Role == "user" && strings.Contains(last.Content, "no test, build or other check") {
 					reminders++
-					return answer(toolCall("t", "shell", map[string]any{"command": "test -f new.sh"})), nil
+					return answer(toolCall("t", "shell", map[string]any{"command": "test -f new.txt"})), nil
 				}
 				switch turn {
 				case 1:
-					return answer(toolCall("c", "create_file", map[string]any{"path": "new.sh", "content": "x\n"})), nil
+					return answer(toolCall("c", "create_file", map[string]any{"path": "new.txt", "content": "x\n"})), nil
 				case 2:
 					if checks {
-						return answer(toolCall("t0", "shell", map[string]any{"command": "test -f new.sh"})), nil
+						return answer(toolCall("t0", "shell", map[string]any{"command": "test -f new.txt"})), nil
 					}
 				}
 				return answer(), nil

@@ -72,7 +72,7 @@ func TestInspectionIsNotVerification(t *testing.T) {
 		}
 		switch turn {
 		case 1:
-			return answer(toolCall("c", "create_file", map[string]any{"path": "new.sh", "content": "x\n"})), nil
+			return answer(toolCall("c", "create_file", map[string]any{"path": "new.txt", "content": "x\n"})), nil
 		case 2:
 			return answer(toolCall("p", "shell", map[string]any{"command": "pwd && ls"})), nil
 		}

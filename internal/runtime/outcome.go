@@ -326,19 +326,6 @@ const buildOnlyCheckPrompt = "[Automatic check, not a new request] You changed f
 
 const completionCheckPrompt = "[Automatic check, not a new request] You changed files in this run but no test, build or other check has succeeded since your last change. Run the tests that cover your change now, or if there are none, run the changed code on the case from the request, and fix any failure. A build alone does not show it works. If no check applies, say why in one sentence. Then finish: your next reply is the final one, so state what you changed in a sentence or two and the check's result."
 
-const documentCheckPrompt = "[Automatic check, not a new request] The files you changed in this run hold text or data, not code, and nothing has checked them since your last change. If the project has tests that cover them, run those. Otherwise read each file back and compare it with the request and its sources: everything asked for is there, each value follows from the source by the stated rules, and counts, lists and files agree with each other. Fix what does not. Then finish: your next reply is the final one, so state what you changed in a sentence or two and the check's result."
-
-// documentExts are files with nothing to run.
-var documentExts = map[string]bool{".md": true, ".txt": true, ".rst": true, ".csv": true, ".tsv": true, ".json": true, ".jsonl": true, ".ndjson": true, ".yaml": true, ".yml": true, ".html": true}
-
-// changedOnlyDocuments reports whether every file the edit tools changed in
-// this run is a document or data file.
-func (a *Agent) changedOnlyDocuments() bool {
-	return len(a.changedPaths) > 0 && !slices.ContainsFunc(a.changedPaths, func(p string) bool {
-		return !documentExts[strings.ToLower(filepath.Ext(p))]
-	})
-}
-
 // outputLimitRetries is how often a run goes on after a reply longer than the
 // output limit; past it, the run ends as budget_exhausted.
 const outputLimitRetries = 2
@@ -516,9 +503,6 @@ func (a *Agent) completionCheck() (prompt, reason string) {
 	}
 	if a.evidence != nil && a.evidence.Kind == "build" {
 		return buildOnlyCheckPrompt, "only a build, lint or type check passed after the last change"
-	}
-	if a.changedOnlyDocuments() {
-		return documentCheckPrompt, "documents or data changed without a check"
 	}
 	return completionCheckPrompt, "files changed without a passing check"
 }
