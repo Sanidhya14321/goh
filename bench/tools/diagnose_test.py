@@ -49,6 +49,16 @@ class Diagnose(unittest.TestCase):
         self.assertEqual(dict(s['errors']), {'write_file: cannot write PATH at line N': 1, 'shell: command exited non-zero': 1})
         self.assertEqual(s['peak'], 200)
 
+    def test_points_lost(self):
+        with tempfile.TemporaryDirectory() as root:
+            for i, passed in enumerate((True, False)):
+                d = os.path.join(root, str(i), 'tasks', 't')
+                os.makedirs(d)
+                with open(os.path.join(d, 'result.json'), 'w') as f:
+                    json.dump(dict(task_id='t', oracle=dict(checks=[
+                        dict(id='a', weight=0.4, detail='why', **{'pass': passed}), dict(id='diagnostic', weight=0, **{'pass': False})])), f)
+            self.assertEqual(diagnose.points_lost([os.path.join(root, '0'), os.path.join(root, '1')]), {('t', 'a'): [0.4, 2, 'why']})
+
 
 if __name__ == '__main__':
     unittest.main()

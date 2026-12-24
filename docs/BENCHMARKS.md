@@ -205,6 +205,18 @@ What the round 5 logs showed, and what came of it:
   measured in round 7, takes the superseded tries out of the model's view; it would have acted in 10 of the 40 runs.
 - Outdated file versions and reads were 9% of the input. Dropping them all would not lower the cost, because they are cached.
 
+### From log finding to change
+
+Each finding gets one row, from the logs to its measured result. A change that does not earn its cost is taken out again.
+`diagnose.py` ranks the points lost per check, so the costliest finding comes first. Only tuning tasks are read.
+
+| Finding in the logs | What research says | Change in goh | Result |
+|---|---|---|---|
+| Nearly all points are lost on wrong values, not on missing files, tool errors or crashes. goh dropped the model's reasoning after every turn: 1,219 of 1,219 times in 90 runs, about 44% of all output. About 81% of turns were a tool call with no visible text, so the next turn saw what was done, never why | [Qwen's template](https://huggingface.co/Qwen/Qwen3.5-4B/raw/main/chat_template.jinja) puts reasoning back before each call of the current task; without it the model sees an empty thought. [DeepSeek](https://api-docs.deepseek.com/guides/thinking_mode) answers 400 to tool conversations without it. No study measured the effect on a small model | Reasoning goes back with its turn, to the same model only | Round 8 |
+| 84 of 93 closing checks asked for tests after runs that wrote only reports and tables. 68 were answered with "no tests apply", none led to a correction, though counts and lists in those files contradicted each other | Mixed: completion checks had [no effect at 4.7B](https://arxiv.org/abs/2611.21407); a finish gate that rereads the task helped a little, [not significantly](https://arxiv.org/abs/2610.02001) | Such runs are asked to compare the files with the request | Round 8, measured apart |
+| 33 of 92 failed commands repeat the error before | [Debugging Decay Index](https://arxiv.org/abs/2506.18403) for a fresh start; [a 0.5B study](https://arxiv.org/abs/2608.23651) against | `fresh-attempt` experiment | Round 7 |
+| 22% of round 6 output is files typed again | Not researched yet | None: Ollama sends a call only once it is complete, so the write cannot be stopped early | Open |
+
 ## Running
 
 ```sh

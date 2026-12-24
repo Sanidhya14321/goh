@@ -6,6 +6,7 @@ usage: bench/tools/diagnose.py DIR [DIR ...] [--arm NAME] [--runs N] [--json]
 DIR is a goh-bench --out folder, a Harbor job folder, a Harness-Bench run root,
 or any folder holding goh session journals (*.jsonl). It prints:
 
+  - which checks of the benchmark cost the most points (Harness-Bench only)
   - why unsolved runs failed, one main reason each, from what the journal shows
   - wasted calls: tool errors by message, repeated calls with nothing changed in
     between, each with how many runs they hit and how many solved runs had them
@@ -190,6 +191,22 @@ def runs(root, arm):
             yield j.stem, None, [j]
 
 
+def points_lost(roots):
+    """{(task, check): [points lost, runs, a failure detail]} from Harness-Bench results."""
+    lost = {}
+    for root in roots:
+        for p in pathlib.Path(root).glob('tasks/*/result.json'):
+            r = json.loads(p.read_text())
+            for c in (r.get('oracle') or {}).get('checks') or []:
+                if c.get('weight'):
+                    e = lost.setdefault((r['task_id'], c['id']), [0, 0, ''])
+                    e[1] += 1
+                    if not c.get('pass'):
+                        e[0] += c['weight']
+                        e[2] = str(c.get('detail') or '')[:160]
+    return lost
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('dirs', nargs='+')
@@ -224,6 +241,11 @@ def main():
     unsolved = [r for r in rows if r['solved'] is not True]
     total = lambda k: sum(r[k] for r in rows)
     print(f"# {n} runs: {solved} solved, {n - solved} not" + (f" ({missing} more had no journal)" if missing else ''))
+    lost = sorted(((v[0] / v[1], k, v) for k, v in points_lost(a.dirs).items() if v[0]), reverse=True)
+    if lost:
+        print('\n## Points lost per run, by check\n\n| Points | Task | Check | Last failure |\n|---|---|---|---|')
+        for points, (task, check), v in lost[:20]:
+            print(f"| {100 * points:.0f} | {task} | {check} | {v[2].replace('|', '/')} |")
     print('\n## Why unsolved runs failed\n')
     why = collections.defaultdict(list)
     for r in unsolved:

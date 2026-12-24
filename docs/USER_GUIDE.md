@@ -128,7 +128,8 @@ key, use `openai_responses` instead.
 ### Protocol details
 
 - **Chat Completions** sends the key as a bearer token. It accepts a non-streaming JSON reply and
-  retries once without `stream_options` if the endpoint rejects that field.
+  retries once without `stream_options` if the endpoint rejects that field. Reasoning the server returns
+  (`reasoning` or `reasoning_content`) is kept in the session and sent back to the same model with its turn.
 - **Anthropic Messages** sends `x-api-key`; `max_tokens` comes from `output_budget` (default 16,000 here, 4,096 on other protocols). Prompt-cache
   breakpoints are set automatically; set `"disable_prompt_cache": true` if a gateway rejects
   `cache_control`.
@@ -593,6 +594,7 @@ Without `verify`, a run that changed files is reminded once before it finishes w
 passed after the last change; only a build, lint or type check did; the passing checks used a fake, mock or stub the model wrote; or the
 only passing tests were picked by name (`go test -run`, `pytest -k` or `::`, `jest -t`,
 `cargo test NAME` and similar), in which case it is asked to run the full tests of what it changed.
+A run that changed only documents or data is asked to compare them with the request instead.
 `"completion_check": false` turns the reminder off.
 
 Run budgets (child tasks count against the parent):
