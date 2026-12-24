@@ -149,8 +149,8 @@ One Apple M5 Pro, no model involved (`go test -bench` in the named packages):
 
 23 Dec 2026, [Harness-Bench](https://github.com/Qihoo360/harness-bench), `qwen3.5:4b` on Ollama (M5 Pro), temperature
 0.6, thinking off, 60 requests and 600 s per task. Only goh changed between rounds. Logs were read on 10 tuning tasks;
-10 other tasks were scored without reading their logs. Cost uses Claude Haiku 5.5 prices. No round is a proven gain
-yet: every range includes zero.
+10 other tasks were scored without reading their logs. Cost uses Claude Haiku 5.5 prices. No round in this table is a
+proven gain: every range includes zero.
 
 | Tuning tasks, 4 attempts each | Score | Change (95% range) | Finished | Input / output tokens per task | Cost per 100 | Time |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -179,13 +179,31 @@ With that fix, all ten tuning tasks were run with thinking on, and so was the go
 |---|---|---|---|---|---|---|---|
 | Baseline goh | 2 | 15.8% | 20% | 0% | 66,351 / 9,557 | $0.67 | 163 s |
 | Rounds 2 to 4 + empty-reply fix (round 5) | 4 | 21.1% | 78% | 2% | 174,618 / 14,530 | $1.17 | 257 s |
+| Round 6: round 5 + the provider's token count for replies | 4 | 31.0% | 82% | 2% | 163,532 / 14,282 | $1.14 | 244 s |
 
-No run passed. The score difference is not proven (+5.2, -1.5 to +12.4); finishing is far better, since 9 of the baseline's 20 runs
+No run passed before round 6, where one of 40 did. Round 5's score difference to its baseline is not proven (+5.2, -1.5 to +12.4); finishing is far better, since 9 of the baseline's 20 runs
 failed on an empty reply and 5 on a cut-off one. Round 5 is +2.9 (-2.9 to +9.3) against the thinking-off baseline; its first two
 attempts alone had shown +7.4, which the next two did not repeat.
 
 One round 5 run ended as out of context with 12,000 of 32,768 tokens used. goh had learned a bytes-per-token ratio from small, dense
 tables and applied it to a 30 KB script the model then wrote. It now uses the provider's own count for replies.
+
+Round 6 has that fix. It scored +15.2 (+6.4 to +24.6) against its baseline and +10.0 (+3.9 to +17.0) against round 5. The fix does
+not explain most of that: runs whose context was never compacted, where it cannot act, rose as well (28 runs in each round, 25.8% to
+36.3%), and there were 30 compactions against 32. The model server and containers were also restarted in between. Round 7 therefore
+reruns round 5's version alongside.
+
+On the 10 unseen tasks (2 attempts) round 6 scored 42.3% against 30.6% for the baseline with thinking off (+11.7, +0.4 to +25.2), at
+$1.07 against $0.62. None passed, and 20% still said `verified` (baseline 25%).
+
+What the round 5 logs showed, and what came of it:
+
+- 47 files were typed again with at least 80% unchanged: 20% of all output. Stopping such a write while it streams would have saved up
+  to 17%, but Ollama sends a tool call only once it is complete, so this was not built.
+- 33 of 92 failed commands ended in the same error as the failure before. Models lose most of their debugging ability after two or
+  three tries, and starting afresh helps ([Debugging Decay Index](https://arxiv.org/abs/2506.18403)). The `fresh-attempt` experiment,
+  measured in round 7, takes the superseded tries out of the model's view; it would have acted in 10 of the 40 runs.
+- Outdated file versions and reads were 9% of the input. Dropping them all would not lower the cost, because they are cached.
 
 ## Running
 
