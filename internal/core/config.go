@@ -261,14 +261,15 @@ func (c *Config) SetOutputBudget(n int) { c.OutputBudget, c.OutputBudgetSet = n,
 
 // DefaultOutputBudget sizes an unset output budget for the selected route.
 // Current Claude models think by default and thinking counts toward max_tokens,
-// so 4096 cuts off ordinary file writes there; other routes keep the small
-// default because some providers charge it against a per-minute token cap.
+// so 4096 cuts off ordinary file writes there, as it does for other models
+// with a window of 200,000 or more. Smaller ones keep the small default
+// because some providers charge it against a per-minute token cap.
 func (c *Config) DefaultOutputBudget() {
 	if c.OutputBudgetSet {
 		return
 	}
 	c.OutputBudget = Defaults().OutputBudget
-	if c.EffectiveProtocol() == "anthropic_messages" {
+	if c.EffectiveProtocol() == "anthropic_messages" || c.ContextWindow >= 200_000 {
 		c.OutputBudget = 16000
 		if c.ContextWindow > 0 {
 			c.OutputBudget = max(4096, min(16000, c.ContextWindow/4))

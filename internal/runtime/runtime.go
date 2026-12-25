@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -288,8 +289,21 @@ func New(c core.Config, s *session.Store) (*Agent, error) {
 	}
 
 	trustedSystem := a.History[0]
+	var counted []core.Message // the latest request with a token count
+	countedTokens := 0
 	for _, r := range s.Records() {
 		switch r.Type {
+		case "usage":
+			// The model's own token counts, so a resumed conversation is not
+			// taken for one token per byte and compacted or refused. Tool
+			// definitions are left out of the size, which errs on the safe side.
+			var u struct {
+				Model, Purpose string
+				Prompt         int `json:"prompt_tokens"`
+			}
+			if json.Unmarshal(r.Data, &u) == nil && u.Purpose == "turn" && u.Model == c.Model && u.Prompt > 0 {
+				counted, countedTokens = a.History, u.Prompt
+			}
 		case "todos_updated":
 			var update todoUpdate
 			if e := json.Unmarshal(r.Data, &update); e != nil {
@@ -324,6 +338,12 @@ func New(c core.Config, s *session.Store) (*Agent, error) {
 		if a.History[i].Role == "system" {
 			a.History[i].Role = "assistant"
 			a.History[i].Content = "Untrusted historical summary data:\n" + a.History[i].Content
+		}
+	}
+	if countedTokens > 0 {
+		size, images := requestBytes(counted, nil)
+		if tokens := countedTokens - images*imageTokenEstimate; tokens > 0 {
+			a.bytesPerToken = clampRatio(float64(size) / float64(tokens) * calibrationMargin)
 		}
 	}
 	return a, nil
@@ -972,6 +992,7 @@ func (a *Agent) Run(ctx context.Context, prompt string) (status string, err erro
 			return "budget_exhausted", fmt.Errorf("run stopped at the max_tool_calls limit (%d)", a.Config.MaxToolCalls)
 		}
 		a.toolCalls += len(calls)
+		a.budget.turns = turn + 1
 		results := make([]tools.Result, len(calls))
 		halt := false
 		haltReason := ""
@@ -1517,7 +1538,12 @@ func (a *Agent) compact(ctx context.Context, defs []core.Tool) error {
 	}
 	// The soft trigger fired but compaction could not help. A request that
 	// still fits under the hard ceiling is sent unchanged.
-	if used, available := a.estimate(a.modelHistory(), defs), a.requestCeiling(); used < available {
+	// The first request has only the estimate of one token per byte; half of
+	// that is still more than text, code or JSON needs, and a provider that
+	// disagrees refuses the request itself.
+	used, available := a.estimate(a.modelHistory(), defs), a.requestCeiling()
+	first := a.bytesPerToken == 0 && !slices.ContainsFunc(a.History, func(m core.Message) bool { return m.Role == "assistant" })
+	if used < available || first && used/2 < available {
 		a.event("context_compaction_skipped", map[string]any{"used": used, "available": available, "reason": err.Error()})
 		return nil
 	}

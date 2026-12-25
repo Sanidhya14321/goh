@@ -53,6 +53,33 @@ func TestBudgetNotesAtMarks(t *testing.T) {
 	}
 }
 
+// The turn limit is announced only near its end: at half of it, a long task
+// has no reason to hurry yet.
+func TestTurnLimitIsAnnounced(t *testing.T) {
+	a, _ := testAgent(t)
+	a.Config.MaxTurns = 10
+	var notes []string
+	turn := 0
+	a.Provider = modelFunc(func(_ context.Context, h []core.Message, _ []core.Tool, _ func(string)) (core.Reply, error) {
+		if last := h[len(h)-1]; last.Role == "tool" {
+			text, _, _ := provider.ToolResultText(last.Content)
+			if i := strings.Index(text, "\n[Run budget: "); i >= 0 {
+				notes = append(notes, text[i+1:])
+			}
+		}
+		if turn++; turn > 9 {
+			return answer(), nil
+		}
+		return answer(toolCall(ID(), "glob", map[string]any{"pattern": strings.Repeat("*", turn)})), nil
+	})
+	if status, err := a.Run(context.Background(), "look"); status != "completed" {
+		t.Fatal(status, err)
+	}
+	if len(notes) != 2 || !strings.Contains(notes[0], "2 of 10 model turns left. Plan") || !strings.Contains(notes[1], "1 of 10 model turns left. Finish now") {
+		t.Fatalf("notes %q", notes)
+	}
+}
+
 func TestNoBudgetNoNote(t *testing.T) {
 	a, _ := testAgent(t)
 	turn := 0

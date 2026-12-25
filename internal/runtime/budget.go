@@ -14,7 +14,8 @@ import (
 // Enables Effective Agent Scaling" (arXiv:2511.17006) shows an agent that
 // sees its remaining budget uses it better; here the note is sent at most
 // three times per budget, on the newest tool result, so earlier requests
-// stay byte-identical for the prompt cache. Runs without a cap get nothing.
+// stay byte-identical for the prompt cache. Every run has a turn limit, so
+// that one is mentioned only from three quarters on.
 
 var budgetMarks = []int{50, 75, 90}
 
@@ -23,6 +24,7 @@ var budgetMarks = []int{50, 75, 90}
 type budgetState struct {
 	started  time.Time
 	reported map[string]int
+	turns    int // model turns begun
 }
 
 func (a *Agent) resetBudget(started time.Time) {
@@ -65,6 +67,9 @@ func (a *Agent) budgetNote(ctx context.Context) string {
 		}
 		left := max(0, float64(s)-used)
 		check("time", used, float64(s), fmt.Sprintf("%s of %s left", shortDuration(left), shortDuration(float64(s))))
+	}
+	if n := a.Config.MaxTurns; a.budget.turns*4 >= n*3 {
+		check("turns", float64(a.budget.turns), float64(n), fmt.Sprintf("%d of %d model turns left", max(0, n-a.budget.turns), n))
 	}
 	if n := a.Config.MaxToolCalls; n > 0 {
 		check("tool_calls", float64(a.toolCalls), float64(n), fmt.Sprintf("%d of %d tool calls left", max(0, n-a.toolCalls), n))
