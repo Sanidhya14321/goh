@@ -6,6 +6,36 @@ Each entry lists user-visible changes; evidence for each is in
 
 ## Unreleased
 
+**Terminal app**
+- Dragging with the mouse selects text and copies it, without the sidebar or margins. goh takes the mouse for the wheel, which had made selecting impossible in most terminals. On a Mac, copying (also `/copy`) now works in Terminal.app, which ignores the usual clipboard sequence.
+- **Changed:** a new Ollama connection gets a 32,768-token context window. The old 8,192 had no room for goh's own instructions and tools, so even "hello" failed.
+- When a context window is too small, the error names its size and where to raise it. Run errors are shown once, as text, instead of twice with raw JSON.
+
+**Longer jobs with small models**
+- A reply cut off at the output limit no longer ends the run. goh drops it, tells the model to work in smaller steps and continues, at most twice per run; then the run ends as `budget_exhausted` as before.
+- An empty reply no longer ends the run as `failed` at once. goh asks the model to go on or say it is done, at most twice in a row. Thinking models often leave their closing words in the thinking only: this failed 9 of 12 benchmark runs whose files were already written.
+- goh no longer summarizes early, or ends a run as out of context, because it overestimated what the model just wrote. It uses the provider's token count for replies. Before, a 30 KB script written after a few small tables was taken for 20,000 tokens instead of 7,100, and ended a run on a 32K window with 12,000 used.
+- Token counts reported by the provider are no longer padded by 15% when goh decides whether to compact, so small windows hold more before they are compacted.
+- Experiment `drop-superseded`: automatic compaction first drops older writes of files the model has since written again in full, which often makes a model-written summary unnecessary.
+- A first request is no longer refused as too large because goh assumed one token per byte. A resumed session takes the model's real token ratio from its journal; before, a long conversation was summarized, or could not go on, at about a quarter of the window.
+- A run is told when three quarters and nine tenths of its model turns (`max_turns`) are used.
+- A subagent that reaches its time limit no longer ends the parent's run: the parent gets what the subagent has and goes on. The limit is 10 minutes instead of 3.
+- **Changed:** models with a window of 200,000 tokens or more get replies of up to 16,000 tokens by default on every protocol, as Claude models already did (`output_budget`). 4,096 cut off long files and shared that room with thinking.
+- goh checks that the JSON, JSONL, CSV and TSV files a run writes can be read. A broken one is shown to the model in the write result, and once more before the run finishes. For a table row it lists each value beside its column, so a missing or split value is visible. `completion_check: false` turns off the second check.
+- **Changed:** in an unattended run, a call repeated three times in a row (or two calls alternating) is refused and the model is told to try something else. The run stops as `needs_permission` only after three such refusals; before, the first one ended it.
+- `write_file` says so when it replaced a file of 20 lines or more and at least 80% was unchanged, or when nothing changed, and points to `edit_file`. In a benchmark, 81 of a small model's 101 whole-file rewrites were like that.
+- `bench/harness_bench` runs goh on Harness-Bench, and `scorecard.py` compares runs on score, tokens, cost and false `verified`. `clean.sh` clears a finished round's raw logs and old images, and keeps scores and transcripts. `round.sh` keeps collecting logs apart from analysing them.
+- `bench/pawbench` runs goh on PawBench and scores its automatic checks, with grading in a container without network.
+- `diagnose.py` reports files typed again nearly unchanged and commands that failed with the same error as before, and counts compactions (it always said 0).
+
+**Verified means tested**
+- **Changed:** a build, lint or type check alone no longer ends a run as `verified`. It is `unverified`, with the build still recorded as evidence, and the model is reminded once to test the change. In a benchmark, two wrong fixes were called verified on `go build` alone. A project whose only check is a build can set `verify.command`.
+- `make check`, `mvn verify`, `mvn package`, `gradle check` and `gradle build` count as test runs, unless told to skip tests (`-DskipTests`, `-x test`).
+
+**Edits without a hash**
+- `edit_file` and `write_file` no longer need `expected_sha256`. Without it, the file must still be exactly what this session last read or wrote; a file that changed since, or was never read, is refused with the next step to take. Small models left out or garbled the hash: in a local benchmark that was more than half of all failed tool calls.
+- `bench/tools/diagnose.py` reads a benchmark's session journals and reports why unsolved runs failed, which calls were wasted and what filled the context. `goh-bench` results record `peak_memory_mb`.
+
 **Current Claude models and the local API**
 - Claude 5.x: a run that used the task list no longer dies with HTTP 400. These models refuse a replayed thinking block once the conversation before it changed, and goh's per-request task state changed it every turn. The state is now left out while the todo tool's own result still shows it; if anything else changes the history (compaction, project files read again on resume), goh resends once without the old thinking.
 - **Changed default:** on `anthropic_messages`, an unset `output_budget` is 16,000 tokens (a quarter of the context window if that is smaller, never under 4,096). Current Claude models think by default and thinking counts toward the limit, so 4,096 cut off ordinary file writes. An explicit value and other protocols are unchanged.

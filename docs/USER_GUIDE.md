@@ -41,7 +41,10 @@ pressing Enter in chat reopens it, keeping any message you typed as a draft. Lat
 - **Anthropic, OpenAI, OpenRouter, Google Gemini, Groq** — opens the provider's API key page.
   Paste the key and press Ctrl+S. The key is checked with the provider before anything is saved,
   then the models it can use are listed. Context windows are taken from the provider when reported.
-- **Ollama (local)** — lists models from a local Ollama server; no key needed.
+- **Ollama (local)** — lists models from a local Ollama server; no key needed. goh assumes a
+  32,768-token context window. Ollama may give a model less on a computer with little memory: start it
+  with `OLLAMA_CONTEXT_LENGTH=32768 ollama serve`. Ollama connections saved by an older goh have
+  8,192, which is too small for any message; raise `context_window` to 32768.
 - **Custom provider** — name, URL, protocol (`chat_completions`, `openai_responses` or
   `anthropic_messages`), key, model, context window and an optional key environment variable.
   Ctrl+S checks the URL and key against the model list. Leave the model blank to pick from that
@@ -129,7 +132,7 @@ key, use `openai_responses` instead.
 
 - **Chat Completions** sends the key as a bearer token. It accepts a non-streaming JSON reply and
   retries once without `stream_options` if the endpoint rejects that field.
-- **Anthropic Messages** sends `x-api-key`; `max_tokens` comes from `output_budget` (default 16,000 here, 4,096 on other protocols). Prompt-cache
+- **Anthropic Messages** sends `x-api-key`; `max_tokens` comes from `output_budget` (default 16,000 here and for any model with a window of 200,000 or more, otherwise 4,096). Prompt-cache
   breakpoints are set automatically; set `"disable_prompt_cache": true` if a gateway rejects
   `cache_control`.
 - Redirects are refused. HTTP failures are classified and redacted. Retries happen only before a
@@ -256,7 +259,8 @@ line (address, HTTP status, size, truncation, artifact); `/details` cycles throu
 shown (the default), the same plus a short preview of each fetched page, and one line per result. Each reply ends with a dim line: the model, the run's time, and its tokens in and out (in is mostly the instructions and tool definitions sent with every request). The default `terminal` theme uses the terminal's own
 background and text color, so the screen matches the window edge to edge; `dark`, `light` and
 `high-contrast` paint their own background. A session sidebar appears on terminals ≥112 columns. The mouse
-wheel scrolls; set `GOH_NO_MOUSE=1` for native text selection. `NO_COLOR` disables color. Ctrl+L
+wheel scrolls, and dragging selects text and copies it when you let go. `/copy` copies a whole message as
+written; `GOH_NO_MOUSE=1` leaves the mouse to the terminal. `NO_COLOR` disables color. Ctrl+L
 redraws.
 
 ### Keyboard shortcuts
@@ -333,7 +337,7 @@ and, when `prices` are set, `cost_usd`.
 
 `--experiment NAME` (repeatable, or `"experiments": [...]` in the config) turns on a research
 prototype: `submission-evidence`, `recoverable-compression`, `retrieval-expansion` or
-`task-recitation`, `sectioned-summary` (compaction summaries under fixed headings) or `independent-review` (a fresh read-only subagent reviews the changes once before the run ends; a failing verdict goes back to the model once) or `tainted-approvals` (after a run reads web, search or MCP output, session approvals of `webfetch` and `websearch` ask again for the rest of the run; `--allow` grants still apply) or `ranked-map` (`repo_map` orders files by PageRank over name references, so its limit keeps the most-referenced code; a project too large for the session-start file list gets the top of that map instead). All are off by
+`task-recitation`, `sectioned-summary` (compaction summaries under fixed headings) or `independent-review` (a fresh read-only subagent reviews the changes once before the run ends; a failing verdict goes back to the model once) or `tainted-approvals` (after a run reads web, search or MCP output, session approvals of `webfetch` and `websearch` ask again for the rest of the run; `--allow` grants still apply) or `ranked-map` (`repo_map` orders files by PageRank over name references, so its limit keeps the most-referenced code; a project too large for the session-start file list gets the top of that map instead) or `drop-superseded` (automatic compaction first drops older writes and edits of files the model has since written again in full; the journal keeps them). All are off by
 default; see [experiments](BENCHMARKS.md).
 
 `run_finished` carries `outcome` (`verified`, `unverified`, `no_changes`, `failed_verification`)
@@ -341,10 +345,11 @@ and, additively, `verification_detail`: `change_tracking` (`known`, or `unknown`
 is too large or unreadable to fingerprint; the configured verifier then runs after any command
 that may write) and `evidence` (the check behind the outcome: `source` `shell` or `configured`,
 `command`, `kind` `test`/`build`/`assert`/`run`/`custom`, `scope`, `passed`, `exit_code`,
-`revision`). Only a recognized check counts as verification: a test runner, build, lint or type
-check, an explicit assertion, or running the program, judged by the program each part of the
+`revision`). Only a recognized check counts as verification: a test runner, an explicit assertion,
+or running the program, judged by the program each part of the
 command runs (so `echo "go test"` is not a test), and a test run whose output says it ran no tests
-does not count. `pwd`, `ls` or `git status` do not. The configured verifier runs as a journaled
+does not count. A build, lint or type check alone leaves the run `unverified`: it is recorded as
+`evidence` of kind `build`, but shows only that the code compiles. `pwd`, `ls` or `git status` are not checks. The configured verifier runs as a journaled
 effect: if it is interrupted or its cleanup is uncertain, the run stops and the next one needs
 `--acknowledge-uncertain`. A verifier that changes files is run once more on its own result; if it
 changes files again, the outcome is `unverified`.
@@ -464,7 +469,8 @@ session), `/access` (this session, the project, or one folder inside it), or `--
 - A session level (Shift+Tab, `--access`) replaces the project folder's saved level for this session
   only; deeper saved folders keep theirs.
 - `file_rules` and `shell_rules` with `deny` or `ask` win over every level, and the repeated-call
-  guard always asks.
+  guard always asks. With nobody to ask, it refuses the call and tells the model to try something else;
+  after three refusals the run stops as `needs_permission`.
 - Each decision is journaled with `"source": "access"` and the level, and the folder a command
   was confined to.
 
@@ -588,9 +594,10 @@ approval prompt). On failure, its output goes back to the model, up to `repair_a
 per run.
 
 Without `verify`, a run that changed files is reminded once before it finishes when: no check
-passed after the last change; the passing checks used a fake, mock or stub the model wrote; or the
+passed after the last change; only a build, lint or type check did; the passing checks used a fake, mock or stub the model wrote; or the
 only passing tests were picked by name (`go test -run`, `pytest -k` or `::`, `jest -t`,
 `cargo test NAME` and similar), in which case it is asked to run the full tests of what it changed.
+A run that changed only documents or data is asked to compare them with the request instead.
 `"completion_check": false` turns the reminder off.
 
 Run budgets (child tasks count against the parent):
@@ -601,6 +608,9 @@ Run budgets (child tasks count against the parent):
 | `max_run_seconds` | Wall time per run |
 | `max_run_tokens` | Input + output tokens as reported by the provider |
 | `max_run_cost` | Estimated spend in USD, from `prices` |
+
+The model is told what is left at half, three quarters and nine tenths of a budget, and of `max_turns` at the last
+two.
 
 Hitting a budget ends the run as `budget_exhausted` (exit 5). `max_run_cost` prices each request's
 reported usage (cached input at `cache_read`/`cache_write` when given) with the `prices` entry for the
@@ -649,7 +659,9 @@ Sessions, exports and the UI keep the full structured result.
 
 - Paths must be inside the project; absolute paths, escapes, symlinks, special files and non-UTF-8
   content are rejected. Nothing may write inside `.git`.
-- `read_file` returns a SHA-256. Writes and edits to existing files require `expected_sha256`.
+- `read_file` returns a SHA-256. A write or edit to an existing file is refused if the file
+  changed since: it is checked against `expected_sha256`, or without one against the version this
+  session last read or wrote. A file it never read must be read first.
 - A file too large for one result (64 KB): reading the whole file returns its line count and size
   and suggests a line range or `grep`, rather than its first screens, which would be resent with
   every later request; an explicit line range that is too large returns the whole lines that fit and
@@ -838,7 +850,7 @@ appended. Expansion is text-only: shell syntax and `@file` stay literal.
 - `explore` is read-only. A plan-mode parent limits children to plan mode.
 - The parent needs `--allow task`; child tools need separate grants, e.g.
   `--allow task,child:create_file,child:shell`. Parent grants are not inherited.
-- Limits: 8 children per run, 16 model turns and 180 s per child.
+- Limits: 8 children per run, 16 model turns and 10 minutes per child. A child that runs out of time hands the parent what it has.
 
 ---
 

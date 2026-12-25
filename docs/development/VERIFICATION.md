@@ -8,6 +8,22 @@ for open gaps see [STATUS.md](STATUS.md).
 Unless an entry says otherwise, local runs are on macOS ARM64 (Apple M5 Pro) with the Go version
 pinned in `go.mod` at the time, and live inference used loopback fixtures.
 
+## Unreleased: cut-off replies, unreadable data files, stuck calls
+
+`TestDataProblem`, `TestDataProblemsSince`, `TestBrokenDataFilesAreReported`, `TestWriteFileNotesNeedlessRewrites`,
+`TestRepeatedCallIsRedirectedFirst` and the tests in `output_limit_test.go`. Full `go test ./...`, race on
+`internal/runtime` and `internal/tools`, vet for macOS, Linux and Windows, and acceptance pass (23 Dec 2026). Scores
+with a small local model are in [BENCHMARKS.md](../BENCHMARKS.md); no round is a proven gain yet.
+
+## Unreleased: a build alone is not verification
+
+`TestBuildAloneIsNotVerification`, `TestBuildOnlyStatusLine` and new `TestCheckKind` cases; the first and last
+fail on the previous code. Cause: both false `verified` results of the local Qwen run (`go-error-wrap`,
+`hard-go-pagination-skip`) rested on `go build ./...`.
+Rerun with `qwen3.5:4b` (23 Dec 2026, five tasks twice): 0 false `verified`; all nine completed runs were
+`unverified`, each with only a build behind it, five of them correct fixes (those tasks ship no visible tests). The
+reminder now asks for tests by name; in three further runs the model tried `go test` every time, once writing its own.
+
 ## Unreleased: Apple containers instead of Docker
 
 macOS ARM64, Apple `container` 1.7.1, no Docker (22-23 Dec 2026). `TestContainerCLIPrefersDocker`;

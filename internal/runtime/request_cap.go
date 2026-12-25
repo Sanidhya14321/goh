@@ -29,7 +29,25 @@ func (a *Agent) estimate(ms []core.Message, defs []core.Tool) int {
 		// tools are not in it, so every byte counts at the content ratio.
 		return a.contentTokens(size) + images*imageTokenEstimate
 	}
-	return a.tokensFor(size) + images*imageTokenEstimate
+	tokens := a.tokensFor(size)
+	if c := a.counted; c.bytes > 0 && c.model == a.Config.Model && size >= c.bytes {
+		tokens = min(tokens, int(math.Ceil(float64(c.tokens)+float64(size-c.bytes)/a.ratio())))
+	}
+	return tokens + images*imageTokenEstimate
+}
+
+// countReply notes how many tokens the history holds now that reply is part
+// of it. The learned ratio describes what was last read, and the model's own
+// text can be far less dense: after a few small tables it made a 30 KB script
+// look like 20,000 tokens instead of 7,100. Thinking that is not sent back is
+// counted too, which only errs on the high side.
+func (a *Agent) countReply(history []core.Message, defs []core.Tool, reply core.Reply) {
+	a.counted = tokenAnchor{}
+	if a.servedBy != "" || reply.Usage == nil || reply.Usage.Prompt <= 0 || reply.Usage.Completion <= 0 {
+		return
+	}
+	size, images := requestBytes(append(history[:len(history):len(history)], reply.Message), defs)
+	a.counted = tokenAnchor{model: reply.Model, bytes: size, tokens: reply.Usage.Prompt - images*imageTokenEstimate + reply.Usage.Completion}
 }
 
 // contentTokens estimates bytes of conversation content alone.

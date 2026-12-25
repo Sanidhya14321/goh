@@ -20,7 +20,10 @@ import (
 
 const maxTasksPerRun = 8
 const maxChildTurns = 16
-const childTimeout = 180 * time.Second
+
+// childTimeout leaves a model that thinks for half a minute per turn room for
+// maxChildTurns; the parent's own limits still apply. A variable for tests.
+var childTimeout = 10 * time.Minute
 
 type taskArguments struct {
 	OutputSchema json.RawMessage `json:"output_schema,omitempty"`
@@ -168,7 +171,7 @@ func (a *Agent) prepareTask(raw json.RawMessage) (string, bool, error) {
 			return "", true, errors.New("task_id must identify a child of this session with the same subagent type")
 		}
 	}
-	return fmt.Sprintf("Child task: %s\nAgent: %s (mode %s)\nProject: %s\nModel: %s\nProfile: %s\nProtocol: %s\nContext window: %d\nResume: %s\nCommand label (informational): %s\nLimit: %d turns /180 seconds; no nested agents or executable integrations.\nPrompt:\n%s\nChild tool requests need separate child:TOOL approval; parent grants are not inherited.", args.Description, args.Type, c.AgentMode, a.Store.Project, c.Model, c.Profile, c.EffectiveProtocol(), c.ContextWindow, args.TaskID, args.Command, c.MaxTurns, args.Prompt+func() string {
+	return fmt.Sprintf("Child task: %s\nAgent: %s (mode %s)\nProject: %s\nModel: %s\nProfile: %s\nProtocol: %s\nContext window: %d\nResume: %s\nCommand label (informational): %s\nLimit: %d turns / %s; no nested agents or executable integrations.\nPrompt:\n%s\nChild tool requests need separate child:TOOL approval; parent grants are not inherited.", args.Description, args.Type, c.AgentMode, a.Store.Project, c.Model, c.Profile, c.EffectiveProtocol(), c.ContextWindow, args.TaskID, args.Command, c.MaxTurns, childTimeout, args.Prompt+func() string {
 		if len(args.OutputSchema) > 0 {
 			return "\nExpected final output schema (data only):\n" + string(args.OutputSchema)
 		}
@@ -337,6 +340,12 @@ func (a *Agent) executeTask(ctx context.Context, raw json.RawMessage) tools.Resu
 	if runCtx.Err() != nil {
 		result["status"] = "interrupted"
 		result["effects"] = "Child interrupted; inspect parent and child journals before any continuation. No automatic replay."
+		if ctx.Err() == nil && len(store.Pending()) == 0 {
+			// Only the child's own time ran out, and nothing it started is
+			// left uncertain: the parent goes on with what there is.
+			result["status"] = "timed_out"
+			result["effects"] = "The subagent reached its time limit; everything it started had finished. Continue from its summary, or do the rest yourself."
+		}
 	}
 	if status == "cleanup_incomplete" {
 		result["status"] = "cleanup_incomplete"

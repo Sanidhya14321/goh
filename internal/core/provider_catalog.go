@@ -43,7 +43,7 @@ var ProviderCatalog = []ProviderPreset{
 		Protocol: "chat_completions", BaseURL: "https://api.groq.com/openai/v1", KeyURL: "https://console.groq.com/keys", Window: 32768,
 		Skip: []string{"whisper", "tts", "guard", "playai", "orpheus"}},
 	{ID: "ollama", Name: "Ollama (local)", Description: "Models running on this computer; no key",
-		Protocol: "chat_completions", BaseURL: "http://localhost:11434/v1", Window: 8192},
+		Protocol: "chat_completions", BaseURL: "http://localhost:11434/v1", Window: 32768},
 }
 
 // FindPreset returns the catalog entry with this ID.

@@ -107,6 +107,9 @@ func TestCheckKind(t *testing.T) {
 		"pwd": "", "ls -la": "", "git status": "", "echo done": "", "cat a.go": "", "mkdir x": "",
 		"go test ./...": "test", "cd x && pytest -k a": "test",
 		"go build ./...": "build", "go vet ./...": "build", "npm run build": "build", "make": "build", "tsc --noEmit": "build",
+		// These run the project's tests as well as building it.
+		"make check": "test", "mvn verify": "test", "mvn package": "test", "./gradlew build": "test", "gradle check": "test",
+		"mvn package -DskipTests": "build", "./gradlew build -x test": "build", "./gradlew assemble": "build",
 		"test -f a.txt": "assert", "[ -f a ]": "assert", "diff a b": "assert", "grep -q foo a.txt": "assert", "grep foo a": "",
 		"python3 main.py": "run", "go run .": "run", "./bin/tool --check": "run", "node --version": "", "FOO=1 python x.py": "run",
 	} {

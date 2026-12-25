@@ -26,7 +26,7 @@ func countResults(a *Agent) (ok, blocked int) {
 		if m.Role != "tool" {
 			continue
 		}
-		if strings.Contains(m.Content, "repeated") || strings.Contains(m.Content, "declined repeating") {
+		if strings.Contains(m.Content, "repeat") || strings.Contains(m.Content, "declined repeating") {
 			blocked++
 		} else {
 			ok++
@@ -45,8 +45,28 @@ func TestRepeatedCallStopsHeadlessRun(t *testing.T) {
 	if status != "needs_permission" || err == nil || !strings.Contains(err.Error(), "repeated") {
 		t.Fatal(status, err)
 	}
+	if ok, blocked := countResults(a); ok != 2 || blocked != redirectLimit+1 {
+		t.Fatal("expected two executions, then refusals, then a stop", ok, blocked)
+	}
+}
+
+// Benchmark runs scored nothing because one repeated call ended them with
+// other files of the task still unwritten.
+func TestRepeatedCallIsRedirectedFirst(t *testing.T) {
+	a, root := testAgent(t)
+	os.WriteFile(filepath.Join(root, "a.txt"), []byte("x"), 0o600)
+	a.Approve = nil
+	a.Provider = modelFunc(func(_ context.Context, h []core.Message, _ []core.Tool, _ func(string)) (core.Reply, error) {
+		if strings.Contains(h[len(h)-1].Content, "Do something different") {
+			return answer(), nil
+		}
+		return answer(toolCall("loop", "read_file", map[string]any{"path": "a.txt"})), nil
+	})
+	if status, err := a.Run(context.Background(), "go"); status != "completed" || err != nil {
+		t.Fatal(status, err)
+	}
 	if ok, blocked := countResults(a); ok != 2 || blocked != 1 {
-		t.Fatal("expected two executions then a stop", ok, blocked)
+		t.Fatal("expected two executions and one refusal", ok, blocked)
 	}
 }
 
@@ -109,7 +129,7 @@ func TestAlternatingCallsStopHeadlessRun(t *testing.T) {
 	a.Approve = nil
 	n := 0
 	a.Provider = modelFunc(func(context.Context, []core.Message, []core.Tool, func(string)) (core.Reply, error) {
-		if n++; n > 20 {
+		if n++; n > 40 {
 			return answer(), nil
 		}
 		path := "a.txt"
@@ -122,7 +142,7 @@ func TestAlternatingCallsStopHeadlessRun(t *testing.T) {
 	if status != "needs_permission" || err == nil || !strings.Contains(err.Error(), "alternat") {
 		t.Fatal(status, err, n)
 	}
-	if ok, _ := countResults(a); ok != repeatLimit*2-1 {
+	if ok, _ := countResults(a); ok != (redirectLimit+1)*(repeatLimit*2-1) {
 		t.Fatalf("ran %d calls before stopping", ok)
 	}
 }

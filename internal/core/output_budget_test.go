@@ -11,6 +11,7 @@ func TestDefaultOutputBudgetFollowsRoute(t *testing.T) {
 		{`{` + claude + `,"context_window":1000000}`, 16000},
 		{`{` + claude + `,"context_window":1000000,"output_budget":4096}`, 4096},
 		{`{` + claude + `,"context_window":12000}`, 4096},
+		{`{"base_url":"https://api.openai.com/v1","model":"m","context_window":400000}`, 16000},
 		{`{"base_url":"https://api.groq.com/openai/v1","model":"m","context_window":128000}`, 4096},
 	} {
 		c, err := DecodeConfig(tc.raw)
@@ -19,7 +20,7 @@ func TestDefaultOutputBudgetFollowsRoute(t *testing.T) {
 		}
 	}
 	// A profile on another route takes that route's default, both ways.
-	c, err := DecodeConfig(`{` + claude + `,"context_window":1000000,"profiles":{"groq":{"protocol":"chat_completions","base_url":"https://api.groq.com/openai/v1","model":"m"}}}`)
+	c, err := DecodeConfig(`{` + claude + `,"context_window":1000000,"profiles":{"groq":{"protocol":"chat_completions","base_url":"https://api.groq.com/openai/v1","model":"m","context_window":128000}}}`)
 	if err != nil {
 		t.Fatal(err)
 	}

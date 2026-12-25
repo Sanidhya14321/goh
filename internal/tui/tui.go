@@ -63,7 +63,8 @@ type toolCall struct {
 }
 
 type model struct {
-	calls map[string]toolCall
+	textLeft, textRight int // columns of the conversation, without margin and sidebar
+	calls               map[string]toolCall
 	// reviewHidden is set by the view when a pending approval or question
 	// has none of its content on screen; it cannot be answered unseen.
 	reviewHidden bool
@@ -249,6 +250,9 @@ func (m *model) Update(msg tea.Msg) (next tea.Model, command tea.Cmd) {
 			m.spinFrame++
 		}
 		return m, nil
+	case copiedMsg:
+		m.status = fmt.Sprintf("Copied %d characters", v.characters)
+		return m, nil
 	case exportDoneMsg:
 		if m.export != nil {
 			m.export.saving = false
@@ -410,7 +414,12 @@ func (m *model) Update(msg tea.Msg) (next tea.Model, command tea.Cmd) {
 			if d.Manual {
 				m.log += "\n[context_compaction_skipped] Nothing to compact: the conversation is already as short as compaction can make it.\n"
 			}
-		case "subagent_started", "subagent_finished", "tool_updated", "error", "context_compacted", "command_expanded", "images_attached":
+		case "error":
+			b, _ := json.Marshal(v.Data)
+			var d struct{ Message string }
+			json.Unmarshal(b, &d)
+			m.log += "\n[error] " + Safe(d.Message) + "\n"
+		case "subagent_started", "subagent_finished", "tool_updated", "context_compacted", "command_expanded", "images_attached":
 			b, _ := json.Marshal(v.Data)
 			if len(b) > 2048 {
 				b = b[:2048]
@@ -544,7 +553,10 @@ func (m *model) Update(msg tea.Msg) (next tea.Model, command tea.Cmd) {
 			m.status = v.status
 		}
 		if v.err != nil {
-			m.log += "\n" + Safe(v.err.Error()) + "\n"
+			// Usually the run's own error event has shown it already.
+			if text := Safe(v.err.Error()); !strings.Contains(m.log[max(0, len(m.log)-len(text)-4096):], "[error] "+text) {
+				m.log += "\n" + text + "\n"
+			}
 			var httpErr *provider.HTTPError
 			if errors.Is(v.err, core.ErrChatGPTLogin) {
 				m.status = "ChatGPT sign-in required"
@@ -1735,7 +1747,7 @@ func (m *model) copyLastReply() tea.Cmd {
 	for i := len(m.a.History) - 1; i >= 0; i-- {
 		if msg := m.a.History[i]; msg.Role == "assistant" && strings.TrimSpace(msg.Content) != "" {
 			m.status = fmt.Sprintf("Copied last reply (%d characters)", len([]rune(msg.Content)))
-			return tea.SetClipboard(msg.Content)
+			return setClipboard(msg.Content)
 		}
 	}
 	m.status = "No assistant reply to copy yet"

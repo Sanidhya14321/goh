@@ -79,6 +79,10 @@ type Engine struct {
 	mapCache map[string]mapCacheEntry
 	mapOrder []string
 	jobs     *jobTable // shared with an engine that takes over (ShareJobs)
+	// seen is the hash of each file as this engine last read or wrote it, for
+	// an edit that gives no expected_sha256.
+	seenMu sync.Mutex
+	seen   map[string]string
 }
 type args struct {
 	Path     string `json:"path,omitempty"`
@@ -137,8 +141,8 @@ func (e *Engine) Definitions() []Definition {
 			props["start_line"] = map[string]any{"type": "integer", "minimum": 1}
 			props["end_line"] = map[string]any{"type": "integer", "minimum": 1}
 			defs[i].Schema = map[string]any{"type": "object", "properties": props,
-				"required": []string{"path", "new_text", "expected_sha256"}, "additionalProperties": false}
-			defs[i].Description = "Edit a file against expected_sha256 (from your latest read_file). Either replace exact old_text (one occurrence unless replace_all), or replace lines start_line..end_line inclusive, numbered as read_file shows them, with new_text (empty new_text deletes the lines). With both, old_text must equal those lines."
+				"required": []string{"path", "new_text"}, "additionalProperties": false}
+			defs[i].Description = "Edit a file you have read; refused if it changed since (expected_sha256 is optional). Either replace exact old_text (one occurrence unless replace_all), or replace lines start_line..end_line inclusive, numbered as read_file shows them, with new_text (empty new_text deletes the lines). With both, old_text must equal those lines."
 		}
 	}
 	if e != nil && e.KeepJobs {
@@ -201,14 +205,14 @@ func baseDefinitions() []Definition {
 		{"repo_map", "List declarations (functions, types, methods) without bodies, with line numbers. Exact for Go; pattern-based for Python, JS/TS, Rust, Java/Kotlin/C#/Scala, C/C++ and Ruby. Filter by path or query; up to 500 symbols.", s(map[string]any{"path": str(), "query": str(), "limit": number(1, 500)})},
 		{"read_artifact", "Read a retained artifact (long command output or fetched page) by artifact_id: a byte range (offset or tail, up to 8192 bytes) or the lines matching pattern.", s(map[string]any{"id": str(), "offset": map[string]any{"type": "integer", "minimum": 0}, "limit": number(1, 8192), "tail": map[string]any{"type": "boolean"}, "encoding": map[string]any{"type": "string", "enum": []string{"text", "base64"}}, "pattern": map[string]any{"type": "string", "description": "RE2 regex: list matching lines with their byte offsets instead of a byte range"}}, "id")},
 		{"list_files", "List project files (skips .git, node_modules and symlinks).", s(list)},
-		{"read_file", "Read a text file (optionally a line range). Returns its sha256, needed to edit it.", s(read, "path")},
+		{"read_file", "Read a text file (optionally a line range). Read a file before you edit it.", s(read, "path")},
 		{"grep", "Search project files with a Go regular expression, optionally under path and filtered by an include glob. Returns up to 100 lines as path:line: text.", s(map[string]any{"pattern": str(), "path": str(), "include": str()}, "pattern")},
 		{"search", "Search project text with a Go regular expression; return bounded matching lines.", s(search, "pattern")},
 		{"glob", "Find files by glob pattern (*, ?, [..], **, {a,b}), optionally under path. Returns up to 100 sorted paths.", s(map[string]any{"pattern": str(), "path": str()}, "pattern")},
 		{"apply_patch", "Apply a multi-file patch with Add/Update/Delete/Move file headers. expected_sha256 maps each existing file it changes to its sha256 from read_file. Each file is written atomically; the patch as a whole is not.", s(map[string]any{"patchText": str(), "patch": map[string]any{"type": "string", "description": "Same as patchText (for models trained on that name); give exactly one of them."}, "expected_sha256": map[string]any{"type": "object", "additionalProperties": str()}})},
 		{"create_file", "Create a new UTF-8 file; fail if it exists. Parent directory must exist.", s(map[string]any{"path": str(), "content": str()}, "path", "content")},
-		{"write_file", "Create a file, or replace an existing one (give its expected_sha256 from read_file).", s(write, "path", "content")},
-		{"edit_file", "Replace exact old_text with new_text in a file (expected_sha256 from read_file); one occurrence unless replace_all.", s(edit, "path", "old_text", "new_text", "expected_sha256")},
+		{"write_file", "Create a file, or replace all of an existing one you have read; to change part of a file use edit_file. Refused if the file changed since; expected_sha256 is optional.", s(write, "path", "content")},
+		{"edit_file", "Replace exact old_text with new_text in a file you have read; one occurrence unless replace_all. Refused if the file changed since; expected_sha256 is optional.", s(edit, "path", "old_text", "new_text")},
 		{"shell", "Run a shell command in the project. This is not sandboxed.", s(map[string]any{"command": str(), "cwd": str(), "timeout_seconds": number(1, 600)}, "command")},
 	}, jobDefinitions(s, str, number)...)
 }
@@ -558,6 +562,25 @@ func readOpen(r *os.Root, p string, flags int) ([]byte, fs.FileMode, error) {
 	return b, st.Mode().Perm(), nil
 }
 func hash(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
+
+func (e *Engine) remember(path string, b []byte) {
+	e.seenMu.Lock()
+	defer e.seenMu.Unlock()
+	if e.seen == nil {
+		e.seen = map[string]string{}
+	}
+	e.seen[path] = hash(b)
+}
+
+func (e *Engine) lastSeen(path string) string {
+	if e == nil {
+		return ""
+	}
+	e.seenMu.Lock()
+	defer e.seenMu.Unlock()
+	return e.seen[path]
+}
+
 func contentCheck(s string) error {
 	if len(s) > MaxFile {
 		return errors.New("file exceeds 4MiB")
@@ -577,8 +600,10 @@ func (e *Engine) mutation(r *os.Root, name string, a args) (before, after []byte
 	if err = checked(r, a.Path, true); err != nil {
 		return
 	}
-	if name == "create_file" || a.Expected == "" && name == "write_file" {
-		if _, statErr := r.Lstat(a.Path); !os.IsNotExist(statErr) {
+	_, statErr := r.Lstat(a.Path)
+	missing := os.IsNotExist(statErr)
+	if name == "create_file" || a.Expected == "" && name == "write_file" && missing {
+		if !missing {
 			err = errors.New("destination already exists or cannot be inspected")
 			return
 		}
@@ -594,8 +619,14 @@ func (e *Engine) mutation(r *os.Root, name string, a args) (before, after []byte
 	if err = e.protectGenerated(a.Path, before); err != nil {
 		return
 	}
-	if a.Expected == "" || hash(before) != a.Expected {
-		err = errors.New("stale file: expected_sha256 does not match")
+	if a.Expected == "" {
+		if a.Expected = e.lastSeen(a.Path); a.Expected == "" {
+			err = fmt.Errorf("%s exists and was not read in this session: call read_file on it first, then repeat this call", a.Path)
+			return
+		}
+	}
+	if hash(before) != a.Expected {
+		err = errors.New("stale file: expected_sha256 does not match the file now; read_file it again, then repeat this call without expected_sha256")
 		return
 	}
 	if name == "edit_file" && (a.Start > 0 || a.End > 0) {
@@ -844,6 +875,7 @@ func (e *Engine) execute(ctx context.Context, name string, raw json.RawMessage) 
 		if err != nil {
 			return failure(err)
 		}
+		e.remember(a.Path, b)
 		// A final newline ends the last line; it does not start another.
 		total := bytes.Count(b, []byte("\n"))
 		if len(b) > 0 && b[len(b)-1] != '\n' {
@@ -960,10 +992,39 @@ func (e *Engine) execute(ctx context.Context, name string, raw json.RawMessage) 
 		if syncErr != nil {
 			return failure(fmt.Errorf("file published but parent directory synchronization failed: %w", syncErr))
 		}
-		return result(map[string]any{"path": a.Path, "sha256": hash(after), "bytes": len(after), "created": create})
+		e.remember(a.Path, after)
+		out := map[string]any{"path": a.Path, "sha256": hash(after), "bytes": len(after), "created": create}
+		if name == "write_file" && !create {
+			if note := rewriteNote(before, after); note != "" {
+				out["note"] = note
+			}
+		}
+		return result(out)
 	}
 	return failure(errors.New("unknown tool"))
 }
+
+// rewriteNote says when replacing a whole file changed little of it. Small
+// models retype long files for each small fix, which costs most of their time
+// and output; a file under 20 lines is cheap to retype.
+func rewriteNote(before, after []byte) string {
+	if bytes.Equal(before, after) {
+		return "The file already had exactly this content: nothing changed."
+	}
+	a, _ := diffLines(string(before))
+	b, _ := diffLines(string(after))
+	same := 0
+	for _, o := range lineDiff(a, b) {
+		if o.kind == ' ' {
+			same++
+		}
+	}
+	if len(b) < 20 || same*5 < len(b)*4 {
+		return ""
+	}
+	return fmt.Sprintf("%d of its %d lines were already there. For the next small fix use edit_file with only the lines that change: it is much faster than writing the whole file again.", same, len(b))
+}
+
 func inventory(ctx context.Context, r *os.Root, name string, a args, deny func(string) bool) Result {
 	limit := a.Limit
 	if limit == 0 {

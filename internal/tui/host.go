@@ -138,6 +138,7 @@ type hostModel struct {
 	width, height int
 	sized         bool
 	pending       []tea.Msg // keys typed while no screen was shown
+	selection     selection
 }
 
 // Init asks the terminal for its background color. The answer arrives
@@ -184,6 +185,12 @@ func (h *hostModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	if h.screen == nil {
 		return h, nil
+	}
+	if copied, cmd, ok := h.selection.update(msg, h.screen); ok {
+		if copied > 0 {
+			cmd = tea.Batch(cmd, h.deliver(copiedMsg{copied}))
+		}
+		return h, cmd
 	}
 	return h, h.deliver(msg)
 }
@@ -258,7 +265,7 @@ func (h *hostModel) syncBackdrop() {
 func (h *hostModel) View() tea.View {
 	if h.screen != nil {
 		h.syncBackdrop()
-		return h.screen.View()
+		return h.selection.draw(h.screen.View())
 	}
 	if h.last != nil {
 		// Keep the last screen up while the caller prepares the next one.

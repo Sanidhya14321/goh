@@ -164,6 +164,7 @@ type Result struct {
 	OutputTokens   int     `json:"output_tokens"`
 	CacheRead      int     `json:"cache_read_tokens"`
 	Seconds        float64 `json:"seconds"`
+	PeakMemoryMB   int     `json:"peak_memory_mb,omitempty"` // goh or a command it ran, whichever was larger; not the model server
 	FailToPassOK   bool    `json:"fail_to_pass_ok"`
 	PassToPassOK   bool    `json:"pass_to_pass_ok"`
 	HiddenTampered bool    `json:"hidden_tests_overwritten"` // agent edited files the hidden tree replaces
@@ -516,6 +517,7 @@ func runTask(t task, goh, arm string, extra []string, attempt int, workRoot stri
 	readEvents(stdout, &r, start)
 	err = cmd.Wait()
 	r.Seconds = time.Since(start).Seconds()
+	r.PeakMemoryMB = peakMemoryMB(cmd.ProcessState)
 	r.Scored = true // the agent ran: from here on the result is its own
 	// Nothing the agent started may outlive its run into grading.
 	stopContainer(agentBox)

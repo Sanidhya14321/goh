@@ -8,9 +8,8 @@ import (
 
 // mouseMode captures the mouse so the wheel scrolls GoHarness instead of the
 // terminal's own scrollback (which would reveal the shell behind the
-// alternate screen). GOH_NO_MOUSE=1 leaves the mouse to the terminal for
-// native text selection; most terminals also allow Shift/Option-drag to
-// select while the mouse is captured.
+// alternate screen). Dragging selects and copies text (see
+// selection.go). GOH_NO_MOUSE=1 leaves the mouse to the terminal.
 func mouseMode() tea.MouseMode {
 	if os.Getenv("GOH_NO_MOUSE") != "" {
 		return tea.MouseModeNone

@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/Sanidhya14321/goh/internal/core"
 	"github.com/Sanidhya14321/goh/internal/tools"
@@ -15,8 +16,8 @@ import (
 // stopped; the outcome says whether its file changes were checked.
 const (
 	OutcomeNoChanges  = "no_changes" // no file was changed
-	OutcomeVerified   = "verified"   // a recognized check succeeded after the last change
-	OutcomeUnverified = "unverified" // files changed and nothing checked them afterwards
+	OutcomeVerified   = "verified"   // a test or other check of behavior succeeded after the last change
+	OutcomeUnverified = "unverified" // files changed and nothing but perhaps a build or lint checked them afterwards
 )
 
 // Change tracking states reported with a run's verification detail.
@@ -62,7 +63,7 @@ type Evidence struct {
 func (a *Agent) resetOutcome(fingerprint bool) {
 	a.changedFiles, a.verifiedAfterChange, a.changeUnknown = false, false, false
 	a.repairsUsed, a.verifyFailed, a.completionChecked, a.wroteTestDouble = 0, false, false, false
-	a.recited = false
+	a.recited, a.dataChecked, a.cutOffs, a.emptyReplies, a.redirects, a.runStart = false, false, 0, 0, 0, time.Now()
 	a.narrowTestPassed, a.fullTestPassed = false, false
 	a.evidence, a.failedChecks, a.changedPaths, a.reviewed, a.tainted = nil, nil, nil, false, false
 	a.escalatedModel, a.escalatedConfig = nil, core.Config{}
@@ -108,9 +109,10 @@ func (a *Agent) markChanged() {
 }
 
 // trackOutcome updates the run outcome from a finished tool call. Only a
-// recognized check (a test runner, a build, lint or type check, an explicit
-// assertion such as test or diff, or running the program) counts as
-// verification; inspecting the project (pwd, ls, git status) does not.
+// recognized check (a test runner, an explicit assertion such as test or
+// diff, or running the program) counts as verification. A build, lint or type
+// check is recorded as evidence but does not show the change works; inspecting
+// the project (pwd, ls, git status) is no check at all.
 func (a *Agent) trackOutcome(c core.Call, r tools.Result) {
 	if fileChangeTools[c.Function.Name] {
 		if r.Error {
@@ -194,7 +196,10 @@ func (a *Agent) trackOutcome(c core.Call, r tools.Result) {
 	if kind == "test" && ranNoTests(out.Output) {
 		return // the runner found no tests: nothing was checked
 	}
-	a.verifiedAfterChange = true
+	if kind == "build" && a.verifiedAfterChange {
+		return // keep the stronger evidence
+	}
+	a.verifiedAfterChange = kind != "build"
 	scope := ""
 	if kind == "test" {
 		scope = testScope(args.Command)
@@ -317,7 +322,30 @@ const testDoubleCheckPrompt = "[Automatic check, not a new request] Your checks 
 
 const selectedTestsCheckPrompt = "[Automatic check, not a new request] The tests that passed since your last change were picked by name (-run, -k, ::, -t or similar). Run the full tests of every package or module you changed, without the name filter, and fix any failure, including existing tests your change broke. Then finish."
 
-const completionCheckPrompt = "[Automatic check, not a new request] You changed files in this run but no test, build or other check has succeeded since your last change. Run the most relevant check now and fix any failure. If no check applies, say why in one sentence. Then finish: your next reply is the final one, so state what you changed in a sentence or two and the check's result."
+const buildOnlyCheckPrompt = "[Automatic check, not a new request] You changed files in this run, and only a build, lint or type check has passed since. That shows the code compiles, not that it does what was asked. Run the tests that cover your change, or if there are none, run the changed code on the case from the request, and fix any failure. If that is not possible, say why in one sentence. Then finish: your next reply is the final one, so state what you changed in a sentence or two and the check's result."
+
+const completionCheckPrompt = "[Automatic check, not a new request] You changed files in this run but no test, build or other check has succeeded since your last change. Run the tests that cover your change now, or if there are none, run the changed code on the case from the request, and fix any failure. A build alone does not show it works. If no check applies, say why in one sentence. Then finish: your next reply is the final one, so state what you changed in a sentence or two and the check's result."
+
+// outputLimitRetries is how often a run goes on after a reply longer than the
+// output limit; past it, the run ends as budget_exhausted.
+const outputLimitRetries = 2
+
+const outputLimitPrompt = "[Automatic note, not a new request] Your last reply was longer than the output limit, so it was cut off and discarded: none of it was run or saved. Continue the task with short replies. Do not work through the data in your reply: write a script that computes the result and run it. Write a long file in parts, over several calls."
+
+// emptyReplyRetries is how many empty replies in a row a run survives.
+const emptyReplyRetries = 2
+
+const emptyReplyPrompt = "[Automatic note, not a new request] Your last reply had no visible text and no tool call; text in your thinking is not shown to anyone. If work remains, make the next tool call now. If the task is done, say in a sentence or two what you did."
+
+const dataCheckPrompt = "[Automatic check, not a new request] These data files, changed in this run, cannot be read as their format, so whatever reads them next will fail. Fix the file, or the script that writes it and run it again. If one is broken on purpose, leave it and say so.\n"
+
+// dataProblems lists, once per run, the changed data files that do not parse.
+func (a *Agent) dataProblems() string {
+	if a.dataChecked || a.depth > 0 || a.isPlan() || !a.mayHaveChanged() || a.Config.CompletionCheck != nil && !*a.Config.CompletionCheck {
+		return ""
+	}
+	return strings.Join(a.Tools.DataProblems(a.runStart), "\n")
+}
 
 // needsCompletionCheck reports whether to remind the model, once per run, to
 // check its changes before finishing. Completion gated on evidence improves
@@ -345,9 +373,11 @@ func (a *Agent) onlySelectedTests() bool {
 
 var (
 	// testCommandRe finds a test runner invocation in a shell command.
-	testCommandRe = regexp.MustCompile(`(^|[\s;&|(/])(go\s+test|pytest|py\.test|python3?\s+-m\s+(pytest|unittest)|jest|vitest|mocha|cargo\s+(nextest\s+run|test)|npm\s+(run\s+)?test|yarn\s+test|pnpm\s+(run\s+)?test|rspec|phpunit|dotnet\s+test|mvn\s+test|gradlew?\s+test|make\s+test|ctest)\b`)
+	testCommandRe = regexp.MustCompile(`(^|[\s;&|(/])(go\s+test|pytest|py\.test|python3?\s+-m\s+(pytest|unittest)|jest|vitest|mocha|cargo\s+(nextest\s+run|test)|npm\s+(run\s+)?test|yarn\s+test|pnpm\s+(run\s+)?test|rspec|phpunit|dotnet\s+test|mvn\s+(test|verify|package)|gradlew?\s+(test|check|build)|make\s+(test|check)|ctest)\b`)
 	// selectedTestRe finds options that run only tests picked by name.
 	selectedTestRe = regexp.MustCompile(`(\s-run[=\s]|\s-k\s|\s-k=|::|\s-t\s|--testNamePattern|--grep\s|\s--filter[=\s]|\s-Dtest=|--tests\s)`)
+	// skipsTestsRe finds a build told to leave its tests out.
+	skipsTestsRe = regexp.MustCompile(`\s(-DskipTests|-Dmaven\.test\.skip|-x\s+test)\b`)
 	// cargoNamedRe is cargo test given a test name before any option.
 	cargoNamedRe = regexp.MustCompile(`cargo\s+test\s+[^-\s]`)
 )
@@ -359,7 +389,7 @@ var (
 func testScope(command string) string {
 	scope := ""
 	for _, seg := range programs(command) {
-		if !startsWith(testCommandRe, seg) {
+		if !startsWith(testCommandRe, seg) || skipsTestsRe.MatchString(seg) {
 			continue
 		}
 		if selectedTestRe.MatchString(" "+seg) || cargoNamedRe.MatchString(seg) {
@@ -470,6 +500,9 @@ func (a *Agent) completionCheck() (prompt, reason string) {
 	}
 	if a.onlySelectedTests() {
 		return selectedTestsCheckPrompt, "only tests selected by name passed after the last change"
+	}
+	if a.evidence != nil && a.evidence.Kind == "build" {
+		return buildOnlyCheckPrompt, "only a build, lint or type check passed after the last change"
 	}
 	return completionCheckPrompt, "files changed without a passing check"
 }

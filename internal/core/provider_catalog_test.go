@@ -60,3 +60,13 @@ func TestKeyCheckURLsStayOnTheProviderHost(t *testing.T) {
 		}
 	}
 }
+
+// goh's instructions and tools alone do not fit in 8,192 tokens beside the
+// reply, so no preset may offer that little.
+func TestPresetWindowsFitGohsOwnTools(t *testing.T) {
+	for _, p := range ProviderCatalog {
+		if p.Window < 32768 {
+			t.Errorf("%s: %d", p.ID, p.Window)
+		}
+	}
+}

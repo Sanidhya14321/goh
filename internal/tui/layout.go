@@ -128,6 +128,7 @@ func (m *model) View() tea.View {
 	if m.palette {
 		return m.paletteView(width, height)
 	}
+	m.textLeft, m.textRight = 0, width
 	if width < 60 || height < 18 {
 		return m.compactView()
 	}
@@ -164,10 +165,12 @@ func (m *model) View() tea.View {
 		len(m.todos) == 0 && (m.a == nil || len(m.a.History) <= 1) && (m.log == "" || m.blocked != "")
 
 	columns := width - 4
+	m.textLeft, m.textRight = 2, width
 	sideWidth := 0
 	if !home && width >= 112 && !m.hideSidebar {
 		sideWidth = 30
 		columns -= sideWidth + 3
+		m.textRight = width - sideWidth - 1
 	}
 	promptWidth := columns
 	if home {
