@@ -3,6 +3,7 @@ package tui
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -72,6 +73,9 @@ func TestDraggingCopiesTheTextOnScreen(t *testing.T) {
 // Terminal.app ignores the clipboard escape sequence, so macOS also gets
 // the text through pbcopy.
 func TestClipboardAlsoUsesPbcopy(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in for pbcopy is a shell script")
+	}
 	dir := t.TempDir()
 	out := filepath.Join(dir, "out")
 	if err := os.WriteFile(filepath.Join(dir, "pbcopy"), []byte("#!/bin/sh\ncat > '"+out+"'\n"), 0700); err != nil {
