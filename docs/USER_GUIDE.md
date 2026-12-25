@@ -606,7 +606,7 @@ Run budgets (child tasks count against the parent):
 | `max_run_cost` | Estimated spend in USD, from `prices` |
 
 The model is told what is left at half, three quarters and nine tenths of a budget, and of `max_turns` at the last
-two. From three quarters on, it is also told which files named in the request do not exist yet.
+two.
 
 Hitting a budget ends the run as `budget_exhausted` (exit 5). `max_run_cost` prices each request's
 reported usage (cached input at `cache_read`/`cache_write` when given) with the `prices` entry for the

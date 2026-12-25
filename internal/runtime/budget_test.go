@@ -2,8 +2,6 @@ package runtime
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -120,31 +118,5 @@ func TestBudgetNoteTime(t *testing.T) {
 	}
 	if note := a.budgetNote(ctx); note != "" {
 		t.Fatalf("mark reported twice: %q", note)
-	}
-}
-
-// Near the end of a budget the note names files the request asks for that do
-// not exist: runs were cut off polishing one file while others were missing.
-func TestBudgetNoteNamesMissingFiles(t *testing.T) {
-	a, root := testAgent(t)
-	for f, text := range map[string]string{"repo/src/app.py": "x", "done.csv": "x", ".gitignore": "build/\n", "build/log.txt": "x"} {
-		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, f)), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(root, f), []byte(text), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	a.runPrompt = "In `repo/`, fix `src/app.py` (see https://example.com/spec.html, v1.2). Write `out/result.json`, done.csv and " +
-		filepath.ToSlash(root) + "/NOTES.md. result.json must be valid; run it with *.json and out/<name>.txt too: build/log.txt a.md b.md"
-	a.Config.MaxToolCalls = 100
-	a.resetBudget(time.Now())
-	a.toolCalls = 50
-	if note := a.budgetNote(context.Background()); note == "" || strings.Contains(note, "Named") {
-		t.Fatalf("half-way note %q", note)
-	}
-	a.toolCalls = 80
-	if note := a.budgetNote(context.Background()); !strings.HasSuffix(note, "Named in the request but not in the project yet: out/result.json, NOTES.md, a.md, b.md.") {
-		t.Fatalf("note %q", note)
 	}
 }

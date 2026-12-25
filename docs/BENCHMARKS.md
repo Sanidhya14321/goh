@@ -233,6 +233,15 @@ in round 6, so about 25% is the fairer baseline. No run passed.
 Harness-Bench's own `replayed_transitions` counter shows about 1 per run even when all reasoning is sent back: it hashes the reasoning
 of all turns together, so it can only match while there is one. The cached token counts show that every turn's reasoning arrived.
 
+Full run (24 and 25 December 2026), round 6's version, thinking on, one attempt per task, stopped early at 165 of 274 tasks:
+
+| | Tasks | Score | Passed | Finished by itself | Failed but said `verified` | Tokens per task, in / out | Cost per 100 tasks | Time per task |
+|---|---|---|---|---|---|---|---|---|
+| Logs read | 84 | 26.3% | 10% | 65% | 12% | 324,228 / 15,116 | $1.49 | 295 s |
+| Scored only | 81 | 23.0% | 6% | 60% | 19% | 336,071 / 16,275 | $1.55 | 300 s |
+
+The turn or time limit cut off 23 of the 84 read runs. They scored 1.5% on average, the other 61 scored 35.2%.
+
 ### From log finding to change
 
 Each finding gets one row, from the logs to its measured result. A change that does not earn its cost is taken out again.
@@ -246,6 +255,16 @@ Each finding gets one row, from the logs to its measured result. A change that d
 | 22% of round 6 output is files typed again | Not researched yet | None: Ollama sends a call only once it is complete, so the write cannot be stopped early | Open |
 | goh compacts a 32,768-token context at a median of about 18,200 tokens (tuning runs of rounds 5 to 8), with 8,192 reserved for the reply. Counts that came from the provider were padded by 15% on top of the request limit's own margin | The provider's count is exact, so this is a bug rather than a research question | Counted tokens are no longer padded; what came after the count still is | Round 9 |
 | 26% of the context at compaction is older versions of files written again since, which trimming tool output cannot touch. 91 of 142 compactions therefore needed a summary from the model: 24 s and 13,300 tokens each | Removing expired content cut input 40 to 60% [at the same performance](https://arxiv.org/abs/2509.23586); deterministic compaction kept 11 to 30 points more facts than [model-written summaries](https://arxiv.org/abs/2610.20116) | Experiment `drop-superseded`: compaction first drops writes and edits of files that a later `write_file` replaced. Replayed on 90 recorded summaries, about 73 would not have been needed | Round 9 |
+| A request of 16,714 bytes was refused before the model saw it, because goh counted one token per byte until the first reply. A resumed session had the same fault for its whole history | A bug | The first request is sent if it fits at two bytes per token; a resumed session takes the ratio from its journal | Fixed. Same request, old build refused, new build sent. No score yet |
+| goh never told the model its limits in these runs: the adapter did not pass them on, and the turn limit was in no note. Two large-model runs had ended at goh's own turn limit | Agents [use a budget better when they see it](https://arxiv.org/abs/2511.17006) | The adapters pass the limits on; the note also covers model turns, from three quarters on | No score yet. In 10 replayed moments the note alone did not change the next step |
+| 21 of the 23 cut-off runs were missing a file the request named | None found | Tried only in replays: name the missing files in the note, tell the model to create them next, or send that as its own message | **Not built in.** The next step went to a missing file in 1 of 10, 1 of 19 and 0 of 11 replays, against 1 of 19 without a note |
+| 24% of output is files typed again at least 80% unchanged; in cut-off runs that took 65 minutes. A third of those writes changed nothing. `gpt-6.2-sol`: 0% | [Which edit format works depends on the model](https://arxiv.org/abs/2604.26102) | Tried only in replays: take older copies out of the conversation, or remove `write_file` | **Not built in.** Of 20 next steps, 3 wrote an existing file again as things are, 6 without old copies, 8 without `write_file` |
+| Seven of 20 runs told to stop repeating a call were still ended as stuck | [The repeated call's own text](https://arxiv.org/abs/2608.23651) drives the repetition, more than the error's wording | Tried only in replays: shorten or drop the repeats | **Not built in.** Repeated again in 4 of 10 and 5 of 10, against 4 of 11 as is |
+| A subagent that reached its 180 s limit ended the parent's run | A bug | The parent goes on with what the subagent has; the limit is 10 minutes | Fixed, no score yet |
+| Large models (`gpt-6.1-sol`, `gpt-6.2-sol`): 11 of 434 sessions had a reply over 4,096 tokens, goh's default limit on most API-key providers | A setting | 16,000 for any model with a window of 200,000 or more | No score yet |
+
+A replay rebuilds the recorded conversation up to one moment and asks `qwen3.5:4b` for the next step, once per variant. It is quick but
+small, and says nothing about the end result. The model server stopped during the last two, which is why some have fewer samples.
 
 ## Running
 

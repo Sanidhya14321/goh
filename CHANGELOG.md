@@ -13,7 +13,7 @@ Each entry lists user-visible changes; evidence for each is in
 - Token counts reported by the provider are no longer padded by 15% when goh decides whether to compact, so small windows hold more before they are compacted.
 - Experiment `drop-superseded`: automatic compaction first drops older writes of files the model has since written again in full, which often makes a model-written summary unnecessary.
 - A first request is no longer refused as too large because goh assumed one token per byte. A resumed session takes the model's real token ratio from its journal; before, a long conversation was summarized, or could not go on, at about a quarter of the window.
-- A run is told when three quarters and nine tenths of its model turns (`max_turns`) are used. From three quarters of any run budget on, the note also names files the request mentions that do not exist yet. In a benchmark, 21 of 23 runs that were cut off were still missing such a file.
+- A run is told when three quarters and nine tenths of its model turns (`max_turns`) are used.
 - A subagent that reaches its time limit no longer ends the parent's run: the parent gets what the subagent has and goes on. The limit is 10 minutes instead of 3.
 - **Changed:** models with a window of 200,000 tokens or more get replies of up to 16,000 tokens by default on every protocol, as Claude models already did (`output_budget`). 4,096 cut off long files and shared that room with thinking.
 - goh checks that the JSON, JSONL, CSV and TSV files a run writes can be read. A broken one is shown to the model in the write result, and once more before the run finishes. For a table row it lists each value beside its column, so a missing or split value is visible. `completion_check: false` turns off the second check.
