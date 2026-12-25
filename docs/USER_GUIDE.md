@@ -129,7 +129,7 @@ key, use `openai_responses` instead.
 
 - **Chat Completions** sends the key as a bearer token. It accepts a non-streaming JSON reply and
   retries once without `stream_options` if the endpoint rejects that field.
-- **Anthropic Messages** sends `x-api-key`; `max_tokens` comes from `output_budget` (default 16,000 here, 4,096 on other protocols). Prompt-cache
+- **Anthropic Messages** sends `x-api-key`; `max_tokens` comes from `output_budget` (default 16,000 here and for any model with a window of 200,000 or more, otherwise 4,096). Prompt-cache
   breakpoints are set automatically; set `"disable_prompt_cache": true` if a gateway rejects
   `cache_control`.
 - Redirects are refused. HTTP failures are classified and redacted. Retries happen only before a
@@ -605,6 +605,9 @@ Run budgets (child tasks count against the parent):
 | `max_run_tokens` | Input + output tokens as reported by the provider |
 | `max_run_cost` | Estimated spend in USD, from `prices` |
 
+The model is told what is left at half, three quarters and nine tenths of a budget, and of `max_turns` at the last
+two. From three quarters on, it is also told which files named in the request do not exist yet.
+
 Hitting a budget ends the run as `budget_exhausted` (exit 5). `max_run_cost` prices each request's
 reported usage (cached input at `cache_read`/`cache_write` when given) with the `prices` entry for the
 model that served it; a dated name such as `gpt-5-2026-08-07` uses the `gpt-5` entry. goh ships no price
@@ -843,7 +846,7 @@ appended. Expansion is text-only: shell syntax and `@file` stay literal.
 - `explore` is read-only. A plan-mode parent limits children to plan mode.
 - The parent needs `--allow task`; child tools need separate grants, e.g.
   `--allow task,child:create_file,child:shell`. Parent grants are not inherited.
-- Limits: 8 children per run, 16 model turns and 180 s per child.
+- Limits: 8 children per run, 16 model turns and 10 minutes per child. A child that runs out of time hands the parent what it has.
 
 ---
 

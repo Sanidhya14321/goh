@@ -105,10 +105,12 @@ def build_image():
     return image, version
 
 
-def goh_config(base_url, model, max_tokens, temperature, thinking, context_window, max_agent_turns):
-    # The benchmark's proxy sets the temperature and enforces the turn limit.
+def goh_config(base_url, model, max_tokens, temperature, thinking, context_window, max_agent_turns, seconds=None):
+    # The benchmark's proxy sets the temperature. goh is told the limits the
+    # benchmark enforces, so it can plan for them; 30 s are left to finish.
     return json.dumps({'base_url': base_url, 'goh': {
         'protocol': 'chat_completions', 'model': model, 'context_window': context_window, 'output_budget': max_tokens,
+        'max_turns': max_agent_turns, **({'max_run_seconds': seconds - 30} if seconds else {}),
         'output_parameter': 'max_tokens', 'reasoning_effort': 'none' if thinking == 'off' else thinking,
         # GOH_EXPERIMENTS=a,b measures goh with those experiments on.
         'experiments': [e for e in os.environ.get('GOH_EXPERIMENTS', '').split(',') if e]}})
@@ -136,7 +138,8 @@ def main():
 
     def render_config(spec, *, base_url, **kw):
         base_url = base_url.replace(GATEWAY, host)
-        return goh_config(base_url, **kw) if spec.harness_id == 'goh' else render(spec, base_url=base_url, **kw)
+        seconds = int(sys.argv[sys.argv.index('--timeout') + 1]) if '--timeout' in sys.argv else None
+        return goh_config(base_url, **kw, seconds=seconds) if spec.harness_id == 'goh' else render(spec, base_url=base_url, **kw)
 
     run_benchmark.render_harness_config = render_config
     run_benchmark.hook_context = lambda *a, **kw: {**context(*a, **kw), 'service_public_host': host}

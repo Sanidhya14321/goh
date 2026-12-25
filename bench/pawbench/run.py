@@ -178,11 +178,11 @@ def main():
         ap.error('--base-url and --model are needed')
     image = build_image()
     config = json.loads(harness_bench.goh_config(expose(a.base_url), a.model, a.max_tokens, None, a.thinking, a.context_window, a.max_agent_turns))
-    config['goh']['max_turns'] = a.max_agent_turns  # Harness-Bench's proxy enforces this there
     for task in tasks:
         folder = ROOT / 'bench/results/pawbench' / a.name / 'tasks' / task.file_path.stem
         if (folder / 'result.json').exists():
             continue
+        config['goh']['max_run_seconds'] = task.timeout_seconds - 30  # as for the other benchmarks
         r = run_task(task, folder, image, config)
         print(f"[{r['task_id']}] {r['status']} score={r['outcome_score']} elapsed={r['elapsed_sec']}s", flush=True)
 
