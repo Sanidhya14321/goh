@@ -65,3 +65,17 @@ func TestResumedSessionKeepsTokenRatio(t *testing.T) {
 		t.Fatal(b.bytesPerToken, err)
 	}
 }
+
+// A window that cannot hold goh's own instructions and tools fails on every
+// message, "hello" included, so the error has to say what to change.
+func TestTooSmallWindowSaysWhatToChange(t *testing.T) {
+	a, _ := testAgent(t)
+	a.Config.ContextWindow, a.Config.OutputBudget = 5200, 4096
+	a.Provider = modelFunc(func(context.Context, []core.Message, []core.Tool, func(string)) (core.Reply, error) {
+		return answer(), nil
+	})
+	status, err := a.Run(context.Background(), "hello")
+	if status != "budget_exhausted" || err == nil || !strings.Contains(err.Error(), "context window of 5200 tokens is too small") || !strings.Contains(err.Error(), "/providers") {
+		t.Fatal(status, err)
+	}
+}

@@ -41,7 +41,10 @@ pressing Enter in chat reopens it, keeping any message you typed as a draft. Lat
 - **Anthropic, OpenAI, OpenRouter, Google Gemini, Groq** — opens the provider's API key page.
   Paste the key and press Ctrl+S. The key is checked with the provider before anything is saved,
   then the models it can use are listed. Context windows are taken from the provider when reported.
-- **Ollama (local)** — lists models from a local Ollama server; no key needed.
+- **Ollama (local)** — lists models from a local Ollama server; no key needed. goh assumes a
+  32,768-token context window. Ollama may give a model less on a computer with little memory: start it
+  with `OLLAMA_CONTEXT_LENGTH=32768 ollama serve`. Ollama connections saved by an older goh have
+  8,192, which is too small for any message; raise `context_window` to 32768.
 - **Custom provider** — name, URL, protocol (`chat_completions`, `openai_responses` or
   `anthropic_messages`), key, model, context window and an optional key environment variable.
   Ctrl+S checks the URL and key against the model list. Leave the model blank to pick from that
@@ -256,7 +259,8 @@ line (address, HTTP status, size, truncation, artifact); `/details` cycles throu
 shown (the default), the same plus a short preview of each fetched page, and one line per result. Each reply ends with a dim line: the model, the run's time, and its tokens in and out (in is mostly the instructions and tool definitions sent with every request). The default `terminal` theme uses the terminal's own
 background and text color, so the screen matches the window edge to edge; `dark`, `light` and
 `high-contrast` paint their own background. A session sidebar appears on terminals ≥112 columns. The mouse
-wheel scrolls; set `GOH_NO_MOUSE=1` for native text selection. `NO_COLOR` disables color. Ctrl+L
+wheel scrolls, and dragging selects text and copies it when you let go. `/copy` copies a whole message as
+written; `GOH_NO_MOUSE=1` leaves the mouse to the terminal. `NO_COLOR` disables color. Ctrl+L
 redraws.
 
 ### Keyboard shortcuts

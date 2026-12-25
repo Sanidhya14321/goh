@@ -1630,7 +1630,7 @@ func (a *Agent) compactWithMode(ctx context.Context, defs []core.Tool, force boo
 			a.event("context_compacted", map[string]any{"before": used, "after": size, "manual": false, "method": "large_result_excerpt", "shrunk": shrunk})
 			return nil
 		}
-		return fmt.Errorf("%w: preserved request/tool groups need %d estimated tokens, available %d", errContextBudget, used, available)
+		return fmt.Errorf("%w: the context window of %d tokens is too small for this request (up to %d tokens, %d free beside the reply). If the model supports more, raise its context window under /providers or as context_window in the config; otherwise send less text", errContextBudget, a.Config.ContextWindow, used, available)
 	}
 
 	masking := !force && (a.Config.CompactionMasking == nil || *a.Config.CompactionMasking)

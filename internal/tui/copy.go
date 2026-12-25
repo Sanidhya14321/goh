@@ -58,5 +58,5 @@ func (m *model) copyUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	content := m.a.History[i].Content
 	m.status = fmt.Sprintf("Copied message (%d characters)", len([]rune(content)))
-	return m, tea.SetClipboard(content)
+	return m, setClipboard(content)
 }

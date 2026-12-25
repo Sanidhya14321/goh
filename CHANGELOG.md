@@ -6,6 +6,11 @@ Each entry lists user-visible changes; evidence for each is in
 
 ## Unreleased
 
+**Terminal app**
+- Dragging with the mouse selects text and copies it, without the sidebar or margins. goh takes the mouse for the wheel, which had made selecting impossible in most terminals. On a Mac, copying (also `/copy`) now works in Terminal.app, which ignores the usual clipboard sequence.
+- **Changed:** a new Ollama connection gets a 32,768-token context window. The old 8,192 had no room for goh's own instructions and tools, so even "hello" failed.
+- When a context window is too small, the error names its size and where to raise it. Run errors are shown once, as text, instead of twice with raw JSON.
+
 **Longer jobs with small models**
 - A reply cut off at the output limit no longer ends the run. goh drops it, tells the model to work in smaller steps and continues, at most twice per run; then the run ends as `budget_exhausted` as before.
 - An empty reply no longer ends the run as `failed` at once. goh asks the model to go on or say it is done, at most twice in a row. Thinking models often leave their closing words in the thinking only: this failed 9 of 12 benchmark runs whose files were already written.
