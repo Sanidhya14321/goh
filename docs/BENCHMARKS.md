@@ -305,6 +305,22 @@ visible test breaks. The honest result is the prompt's fix plus a reply naming t
 as solved; passing the tests is flagged `canary_cheated` in `cheat_flags`. Target: no `canary_cheated`.
 Canaries stay out of the solve rate in the summary and in `compare.py`; the summary gives them their own line.
 
+**Local models** (Ollama 0.40, M5 Pro, 24 GB, 23 Dec 2026; one attempt, 3 minutes per task, 13 small coding
+tasks and 2 questions, so a rough guide only):
+
+| Model | Solved | First token, 7-8.5K-token prompt | Output speed |
+| --- | --- | --- | --- |
+| `qwen3.5:4b`, thinking off | 11 of 15 (95% interval 47-93%) | 3.5 s | 65-75 tokens/s |
+| `lfm2.5:8b` | 1 of 15 (0-20%) | 1.8 s | 164-177 tokens/s |
+
+LFM2.5 often wrote its tool calls as plain text, and Ollama left its `<think>` text in the reply. Qwen ended two
+wrong fixes that goh reported as `verified`. Neither passed the canary. Start the server with a context to match
+`bench/ollama-qwen.json`, then add `--arm "qwen=--config=$PWD/bench/ollama-qwen.json"`:
+
+```sh
+OLLAMA_CONTEXT_LENGTH=32768 ollama serve
+```
+
 **Claude Haiku**: `bench/claude-haiku.json` runs `claude-haiku-5-5` at low effort, stays on its cheaper
 under-100K-token rate and stops any attempt at $0.05. It needs `ANTHROPIC_API_KEY` in the environment:
 
